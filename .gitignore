@@ -51,3 +51,10 @@ openspec
 /.trellis/
 /scripts/compare_accounts_db.py
 /scripts/export_accounts.py
+
+# 临时验证/调试产物（用完即删，见 ~/.dsh/AGENTS.md）
+.tmp_*/
+.tmp_*
+probe_*.py
+capture_*.py
+debug_*.py

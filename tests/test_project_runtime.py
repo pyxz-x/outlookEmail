@@ -2727,23 +2727,31 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         self.assertIn('payload.cloudflare_channel_id = cloudflareChannelId;', settings_js)
         self.assertIn('tag_ids: tagIds', settings_js)
 
-    def test_cloudflare_ai_username_settings_frontend_contract(self):
+    def test_temp_mail_settings_ui_is_removed_and_script_stays_null_safe(self):
         settings_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
         settings_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '07-settings.js').read_text(encoding='utf-8')
 
-        self.assertIn('id="settingsCloudflareAiEnabled"', settings_html)
-        self.assertIn('id="settingsCloudflareAiApiUrl"', settings_html)
-        self.assertIn('id="settingsCloudflareAiModel"', settings_html)
-        self.assertIn('id="settingsCloudflareAiApiKey"', settings_html)
-        self.assertIn('id="settingsCloudflareAiClearApiKey"', settings_html)
-        self.assertIn('id="settingsCloudflareAiPrompt"', settings_html)
-        self.assertIn('id="testCloudflareAiBtn"', settings_html)
+        # 临时邮箱（Cloudflare / GPTMail / DuckMail）设置界面已按需求移除；
+        # 脚本仍保留对这些接口的读写逻辑，因此必须对缺失的 DOM 做 null 保护，否则点击设置会提示加载失败。
+        for removed_id in (
+            'settingsCloudflareSection',
+            'settingsAccessSection',
+            'settingsDuckMailSection',
+            'settingsCloudflareAiEnabled',
+            'settingsCloudflareAiApiKey',
+            'settingsApiKey',
+        ):
+            self.assertNotIn('id="%s"' % removed_id, settings_html)
+        self.assertNotIn('临时邮箱', settings_html)
+
         self.assertIn('async function testCloudflareAiUsernames()', settings_js)
         self.assertIn("fetch('/api/cloudflare/ai-usernames/test'", settings_js)
-        self.assertIn("document.getElementById('settingsCloudflareAiApiKey').value = '';", settings_js)
+        self.assertIn("const cloudflareAiApiKey = document.getElementById('settingsCloudflareAiApiKey')?.value.trim() || '';", settings_js)
         self.assertIn('if (cloudflareAiApiKey) {', settings_js)
         self.assertIn('settings.cloudflare_ai_username_api_key = cloudflareAiApiKey;', settings_js)
         self.assertIn('settings.cloudflare_ai_username_clear_api_key = true;', settings_js)
+        self.assertIn('const cloudflareAiApiKeyInput = document.getElementById(\'settingsCloudflareAiApiKey\');', settings_js)
+        self.assertIn('if (cloudflareAiApiKeyInput) {', settings_js)
 
     def test_account_search_terms_are_not_limited_to_emails(self):
         groups_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '02-groups.js').read_text(encoding='utf-8')
@@ -2896,46 +2904,38 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         self.assertIn("setShowGroupId(String(data?.settings?.show_group_id) !== 'false');", core_js)
         self.assertIn('if (!shouldShowGroupId()) {', core_js)
 
-    def test_settings_ui_reorganizes_general_and_gptmail_sections(self):
+    def test_settings_ui_keeps_general_section_and_drops_temp_mail_sections(self):
         settings_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
 
         general_section = settings_html.split('id="settingsGeneralSection"', 1)[1].split('</section>', 1)[0]
-        gptmail_section = settings_html.split('id="settingsAccessSection"', 1)[1].split('</section>', 1)[0]
 
-        self.assertIn('GPTMail 临时邮箱设置', settings_html)
         self.assertIn('id="settingsCurrentPassword"', general_section)
         self.assertIn('id="settingsPassword"', general_section)
         self.assertIn('id="settingsExternalApiKey"', general_section)
         self.assertIn('id="settingsShowGroupId"', general_section)
         self.assertNotIn('id="settingsApiKey"', general_section)
+        self.assertNotIn('id="settingsAccessSection"', settings_html)
+        self.assertNotIn('id="settingsCloudflareSection"', settings_html)
+        self.assertNotIn('id="settingsDuckMailSection"', settings_html)
 
-        self.assertIn('id="settingsApiKey"', gptmail_section)
-        self.assertNotIn('id="settingsPassword"', gptmail_section)
-        self.assertNotIn('id="settingsCurrentPassword"', gptmail_section)
-        self.assertNotIn('id="settingsExternalApiKey"', gptmail_section)
-
-    def test_temp_mail_settings_sections_are_placed_last(self):
+    def test_settings_sidebar_orders_remaining_sections_and_hides_temp_mail(self):
         settings_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
 
         self.assertLess(settings_html.index('data-target="settingsGeneralSection"'), settings_html.index('data-target="settingsRefreshSection"'))
-        self.assertNotIn('data-target="forwardingSettingsSection"', settings_html)
-        self.assertLess(settings_html.index('data-target="settingsRefreshSection"'), settings_html.index('data-target="settingsCloudflareSection"'))
-        self.assertLess(settings_html.index('data-target="settingsCloudflareSection"'), settings_html.index('data-target="settingsAccessSection"'))
-        self.assertLess(settings_html.index('data-target="settingsAccessSection"'), settings_html.index('data-target="settingsDuckMailSection"'))
+        self.assertLess(settings_html.index('data-target="settingsRefreshSection"'), settings_html.index('data-target="settingsNormalMailRetentionSection"'))
+        self.assertLess(settings_html.index('data-target="settingsNormalMailRetentionSection"'), settings_html.index('data-target="settingsWebdavBackupSection"'))
 
-        self.assertNotIn('id="forwardingSettingsSection"', settings_html)
-        self.assertLess(settings_html.index('id="settingsCloudflareSection"'), settings_html.index('id="settingsAccessSection"'))
-        self.assertLess(settings_html.index('id="settingsAccessSection"'), settings_html.index('id="settingsDuckMailSection"'))
+        self.assertNotIn('data-target="settingsSkinSection"', settings_html)
+        self.assertNotIn('id="settingsSkinSection"', settings_html)
+        self.assertNotIn('data-target="forwardingSettingsSection"', settings_html)
+        for removed_section in ('settingsCloudflareSection', 'settingsAccessSection', 'settingsDuckMailSection'):
+            self.assertNotIn('data-target="%s"' % removed_section, settings_html)
+            self.assertNotIn('id="%s"' % removed_section, settings_html)
 
     def test_cloudflare_channel_form_actions_distinguish_create_and_reset(self):
-        settings_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
         settings_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '07-settings.js').read_text(encoding='utf-8')
-        cloudflare_section = settings_html.split('id="settingsCloudflareSection"', 1)[1].split('</section>', 1)[0]
 
-        self.assertIn('id="saveCloudflareChannelBtn"', cloudflare_section)
-        self.assertIn('onclick="saveCloudflareChannel()">创建渠道</button>', cloudflare_section)
-        self.assertIn('id="resetCloudflareChannelBtn"', cloudflare_section)
-        self.assertIn('onclick="resetCloudflareChannelForm()">清空表单</button>', cloudflare_section)
+        # 临时邮箱渠道表单界面已移除，保留脚本契约：创建/编辑/清空三种状态的按钮文案与校验提示不得退化。
         self.assertIn("if (saveBtn) saveBtn.textContent = isEditing ? '保存渠道' : '创建渠道';", settings_js)
         self.assertIn("if (resetBtn) resetBtn.textContent = isEditing ? '新建渠道' : '清空表单';", settings_js)
         self.assertIn("showToast('请填写渠道名称和 Worker 域名', 'error');", settings_js)
@@ -2951,19 +2951,24 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         self.assertIn('grid-column: 2;', settings_css)
         self.assertIn('grid-row: 1;', settings_css)
 
-    def test_version_popover_exposes_windows_and_docker_online_update(self):
+    def test_navbar_version_chip_is_removed(self):
         layout_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'layout.html').read_text(encoding='utf-8')
         dialogs_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
-        core_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '01-core.js').read_text(encoding='utf-8')
 
-        self.assertIn('Windows 桌面版与启用后的 Docker 部署支持在线更新', layout_html)
-        self.assertIn('https://github.com/assast/outlookEmail#readme', layout_html)
-        self.assertIn('id="appVersionWindowsUpdateBtn"', layout_html)
+        # 导航栏不再展示版本号：chip、popover、升级徽标、品牌区占位 wrapper 全部移除
+        self.assertNotIn('id="appVersion"', layout_html)
+        self.assertNotIn('id="appVersionChip"', layout_html)
+        self.assertNotIn('id="appVersionValue"', layout_html)
+        self.assertNotIn('id="appVersionPopover"', layout_html)
+        self.assertNotIn('id="appVersionUpgradeBadge"', layout_html)
+        self.assertNotIn('navbar-brand-meta', layout_html)
+        self.assertNotIn('app-version', layout_html)
+
+        # 更新提示弹窗（含 Windows/Docker 在线更新入口）保留在 dialogs-management.html
+        self.assertIn('id="releaseNoticeVersionSummary"', dialogs_html)
         self.assertIn('id="releaseNoticeWindowsUpdateBtn"', dialogs_html)
         self.assertIn('id="windowsUpdateProgressBar"', dialogs_html)
         self.assertIn('id="windowsUpdateCancelBtn"', dialogs_html)
-        self.assertIn("function startWindowsUpdate()", core_js)
-        self.assertIn("function waitForWindowsUpdateRestart(targetVersion)", core_js)
 
     def test_windows_update_progress_is_above_release_notes_and_scrolled_into_view(self):
         dialogs_html = pathlib.Path(
@@ -2997,19 +3002,19 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         self.assertIn("progressPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });", core_js)
         self.assertIn('scrollWindowsUpdateProgressIntoView();', core_js)
 
-    def test_version_chip_shows_upgrade_badge_markup_and_logic(self):
+    def test_version_chip_upgrade_badge_removed_but_release_notice_logic_kept(self):
         layout_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'layout.html').read_text(encoding='utf-8')
         settings_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
         core_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '01-core.js').read_text(encoding='utf-8')
         navbar_css = pathlib.Path(ROOT_DIR, 'static', 'css', 'index', '02-navbar.css').read_text(encoding='utf-8')
 
-        self.assertIn('id="appVersionUpgradeBadge"', layout_html)
-        self.assertIn('aria-hidden="true"', layout_html)
-        self.assertIn('stroke="currentColor"', layout_html)
-        self.assertNotIn('id="appVersionUpgradeBadge" hidden>升级</span>', layout_html)
+        # 导航栏 chip/升级徽标已下线，布局里不应再出现版本相关 class
+        self.assertNotIn('app-version', layout_html)
+        self.assertNotIn('appVersion', layout_html)
+        # JS 中对已移除节点的访问必须保持空值安全（getElementById + if/?. 判断）
         self.assertIn("const upgradeBadgeEl = document.getElementById('appVersionUpgradeBadge');", core_js)
+        self.assertIn('if (upgradeBadgeEl)', core_js)
         self.assertIn("const shouldShowUpgradeBadge = state === 'update_available';", core_js)
-        self.assertIn('upgradeBadgeEl.hidden = !shouldShowUpgradeBadge;', core_js)
         self.assertIn('loadVersionStatus();', core_js)
         self.assertIn('showUpdateNoticeIfNeeded(payload.version_status);', core_js)
         self.assertNotIn('window.setTimeout(showReleaseNoticeIfNeeded, 900);', core_js)
@@ -3038,12 +3043,14 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         self.assertIn('color: #92400e;', navbar_css)
         self.assertIn('.app-version-chip__upgrade-badge svg {', navbar_css)
 
-    def test_version_chip_uses_up_arrow_icon_and_respects_hidden_attribute(self):
+    def test_version_chip_up_arrow_icon_markup_is_removed(self):
         layout_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'layout.html').read_text(encoding='utf-8')
         navbar_css = pathlib.Path(ROOT_DIR, 'static', 'css', 'index', '02-navbar.css').read_text(encoding='utf-8')
 
-        self.assertIn('<path d="M8 12.5V3.5"></path>', layout_html)
-        self.assertIn('<path d="M4.5 7L8 3.5 11.5 7"></path>', layout_html)
+        # 导航栏版本徽标（含向上箭头 svg）随 chip 一并移除
+        self.assertNotIn('<path d="M8 12.5V3.5"></path>', layout_html)
+        self.assertNotIn('<path d="M4.5 7L8 3.5 11.5 7"></path>', layout_html)
+        # 皮肤/基础样式中的 [hidden] 兼容规则保留，避免其他 hidden 元素被 flex 覆盖
         self.assertIn('.app-version-chip__upgrade-badge[hidden] {', navbar_css)
 
     def test_refresh_management_ui_uses_account_workbench_layout(self):

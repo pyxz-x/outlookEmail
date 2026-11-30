@@ -34,7 +34,7 @@ class SystemSkinManagementTests(unittest.TestCase):
             skin_root = web_outlook_app.get_skin_data_root()
             shutil.rmtree(skin_root, ignore_errors=True)
             skin_root.mkdir(parents=True, exist_ok=True)
-            web_outlook_app.set_setting('active_skin_id', web_outlook_app.SKIN_CLASSIC_ID)
+            web_outlook_app.set_setting('active_skin_id', web_outlook_app.DEFAULT_SKIN_ID)
             web_outlook_app.set_setting('skin_last_error', '')
 
     def make_skin_zip(self, files):
@@ -72,7 +72,7 @@ class SystemSkinManagementTests(unittest.TestCase):
                 source_config={'git_url': 'https://example.invalid/skin.git', 'git_ref': 'main'},
             )
 
-    def test_settings_default_to_classic_when_active_skin_missing(self):
+    def test_settings_default_to_minimal_when_active_skin_missing(self):
         with self.app.app_context():
             db = web_outlook_app.get_db()
             db.execute("DELETE FROM settings WHERE key = 'active_skin_id'")
@@ -82,7 +82,7 @@ class SystemSkinManagementTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.get_json()
         self.assertTrue(payload['success'])
-        self.assertEqual(payload['settings']['active_skin_id'], 'classic')
+        self.assertEqual(payload['settings']['active_skin_id'], web_outlook_app.DEFAULT_SKIN_ID)
         self.assertEqual(payload['settings']['active_skin']['source_type'], 'builtin')
 
     def test_settings_reject_invalid_active_skin(self):
@@ -92,7 +92,7 @@ class SystemSkinManagementTests(unittest.TestCase):
         self.assertFalse(payload['success'])
         self.assertIn('皮肤不存在', payload['error'])
         with self.app.app_context():
-            self.assertEqual(web_outlook_app.get_configured_active_skin_id(), 'classic')
+            self.assertEqual(web_outlook_app.get_configured_active_skin_id(), web_outlook_app.DEFAULT_SKIN_ID)
 
     def test_manifest_validation_requires_manifest_and_safe_css_entry(self):
         with tempfile.TemporaryDirectory(prefix='outlook-skin-invalid-') as temp_dir:
@@ -179,7 +179,7 @@ class SystemSkinManagementTests(unittest.TestCase):
         payload = response.get_json()
         self.assertFalse(payload['success'])
         with self.app.app_context():
-            self.assertEqual(web_outlook_app.get_configured_active_skin_id(), 'classic')
+            self.assertEqual(web_outlook_app.get_configured_active_skin_id(), web_outlook_app.DEFAULT_SKIN_ID)
 
     def test_git_update_failure_keeps_existing_skin_files(self):
         self.install_git_skin_fixture()
@@ -198,7 +198,7 @@ class SystemSkinManagementTests(unittest.TestCase):
         self.assertFalse(payload['success'])
         self.assertEqual((skin_dir / 'theme.css').read_text(encoding='utf-8'), before_css)
 
-    def test_active_skin_css_returns_custom_or_classic_fallback(self):
+    def test_active_skin_css_returns_custom_or_default_fallback(self):
         upload_response = self.client.post(
             '/api/skins/upload',
             data={'skin': (self.make_valid_skin_zip(css=':root { --skin-primary: #abcdef; }'), 'skin.zip')},
@@ -215,15 +215,19 @@ class SystemSkinManagementTests(unittest.TestCase):
         with self.app.app_context():
             web_outlook_app.set_setting('active_skin_id', 'missing-skin')
         fallback_response = self.client.get('/assets/active-skin.css')
-        self.assertIn('classic', fallback_response.get_data(as_text=True))
+        self.assertIn('简约 (minimal)', fallback_response.get_data(as_text=True))
 
-    def test_settings_page_contains_skin_management_ui(self):
+    def test_settings_page_drops_skin_management_ui(self):
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)
         html = response.get_data(as_text=True)
+        # 皮肤样式表仍在页面加载，但设置面板不再暴露切换 / 上传 / Git 安装入口
         self.assertIn('id="activeSkinStylesheet"', html)
-        self.assertIn('id="settingsSkinSection"', html)
-        self.assertIn('settingsSkinUploadFile', html)
+        self.assertNotIn('id="settingsSkinSection"', html)
+        self.assertNotIn('settingsSkinUploadFile', html)
+        self.assertNotIn('settingsSkinGitUrl', html)
+        self.assertNotIn('settingsSkinList', html)
+        self.assertNotIn('外观皮肤', html)
 
     def test_index_versions_frontend_css_and_scripts(self):
         response = self.client.get('/')
@@ -261,20 +265,33 @@ class SystemSkinManagementTests(unittest.TestCase):
         self.assertEqual(unversioned_response.status_code, 200)
         self.assertIn('no-cache', unversioned_response.headers.get('Cache-Control', ''))
 
-    def test_builtin_editorial_skin_uses_css_content_hash(self):
-        editorial_css = Path(web_outlook_app.app.static_folder) / 'css' / 'editorial.css'
-        expected_hash = web_outlook_app.compute_skin_file_hash(editorial_css)
-        with self.app.app_context():
-            web_outlook_app.set_setting('active_skin_id', 'editorial')
+    def test_builtin_minimal_skin_uses_css_content_hash(self):
+        minimal_css = Path(web_outlook_app.app.static_folder) / 'css' / 'minimal.css'
+        expected_hash = web_outlook_app.compute_skin_file_hash(minimal_css)
 
         list_response = self.client.get('/api/skins')
         self.assertEqual(list_response.status_code, 200)
         payload = list_response.get_json()
-        editorial_skin = next(skin for skin in payload['skins'] if skin['id'] == 'editorial')
-        self.assertEqual(editorial_skin['asset_hash'], expected_hash)
+        skin_ids = [skin['id'] for skin in payload['skins']]
+        self.assertEqual(skin_ids, [web_outlook_app.SKIN_MINIMAL_ID])
+        minimal_skin = payload['skins'][0]
+        self.assertEqual(minimal_skin['name'], '简约')
+        self.assertEqual(minimal_skin['asset_hash'], expected_hash)
 
         css_response = self.client.get('/assets/active-skin.css')
         self.assertEqual(css_response.headers.get('ETag'), f'"skin-{expected_hash}"')
+
+    def test_retired_builtin_skins_fall_back_to_minimal(self):
+        with self.app.app_context():
+            web_outlook_app.set_setting('active_skin_id', web_outlook_app.SKIN_CLASSIC_ID)
+
+        css_response = self.client.get('/assets/active-skin.css')
+        self.assertEqual(css_response.status_code, 200)
+        self.assertIn('简约 (minimal)', css_response.get_data(as_text=True))
+
+        with self.app.app_context():
+            self.assertEqual(web_outlook_app.get_configured_active_skin_id(), web_outlook_app.DEFAULT_SKIN_ID)
+            self.assertIsNone(web_outlook_app.get_skin_record_by_id(web_outlook_app.SKIN_EDITORIAL_ID))
 
 
 if __name__ == '__main__':

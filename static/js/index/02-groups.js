@@ -257,14 +257,9 @@
                 const data = await response.json();
 
                 if (data.success) {
-                    groups = data.groups;
+                    // 临时邮箱模块已下线：过滤掉系统保留的「临时邮箱」分组。
+                    groups = (data.groups || []).filter(group => group.name !== '临时邮箱');
                     groupTree = buildGroupTree(groups);
-
-                    // 找到临时邮箱分组
-                    const tempGroup = groups.find(g => g.name === '临时邮箱');
-                    if (tempGroup) {
-                        tempEmailGroupId = tempGroup.id;
-                    }
 
                     // 获取本地缓存的分组 ID（如果有的话）
                     if (!currentGroupId) {
@@ -272,9 +267,8 @@
                         if (savedGroupId) {
                             currentGroupId = parseInt(savedGroupId);
                         } else if (groups.length > 0) {
-                            // 如果没有缓存，默认选中"临时邮箱"或者首个分组
-                            const tempMatch = groups.find(g => g.name === '临时邮箱');
-                            currentGroupId = tempMatch ? tempMatch.id : groups[0].id;
+                            // 如果没有缓存，默认选中首个分组
+                            currentGroupId = groups[0].id;
                         }
                     }
 
@@ -282,7 +276,7 @@
                         expandAncestors(currentGroupId);
                     }
 
-                    renderGroupList(data.groups);
+                    renderGroupList(groups);
                     updateGroupSelects();
                     if (document.getElementById('addGroupModal').classList.contains('show')) {
                         const currentSortValue = parseInt(document.getElementById('groupSortPosition')?.value || '');
@@ -964,7 +958,8 @@
                 const manualHelp = document.getElementById('accountManualSortHelp');
                 if (manualHelp) manualHelp.hidden = true;
                 // 显示渠道筛选、隐藏排序
-                document.getElementById('tempEmailProviderFilter').style.display = 'flex';
+                const providerFilterEl = document.getElementById('tempEmailProviderFilter');
+                if (providerFilterEl) providerFilterEl.style.display = 'flex';
                 document.querySelector('.sort-control').style.display = 'none';
                 document.getElementById('accountPageSizeContainer').style.display = 'none';
                 syncAccountSearchScopeVisibility();
@@ -995,7 +990,8 @@
                     ${renderAccountMoreDropdown()}
                 `;
                 // 隐藏渠道筛选、显示排序、恢复标签筛选
-                document.getElementById('tempEmailProviderFilter').style.display = 'none';
+                const providerFilterEl = document.getElementById('tempEmailProviderFilter');
+                if (providerFilterEl) providerFilterEl.style.display = 'none';
                 document.querySelector('.sort-control').style.display = 'flex';
                 document.getElementById('accountPageSizeContainer').style.display = 'flex';
                 syncAccountSearchScopeVisibility();
@@ -1008,27 +1004,6 @@
             }
             if (typeof syncAccountMoreActiveDot === 'function') {
                 syncAccountMoreActiveDot();
-            }
-        }
-
-        // 筛选临时邮箱渠道（点击已激活的按钮取消筛选）
-        function filterTempEmailByProvider(provider) {
-            if (provider === 'all') {
-                localStorage.setItem('outlook_temp_email_filter', 'all');
-            } else if (localStorage.getItem('outlook_temp_email_filter') === provider) {
-                // 点击已激活的按钮取消筛选（显示全部）
-                localStorage.setItem('outlook_temp_email_filter', 'all');
-            } else {
-                localStorage.setItem('outlook_temp_email_filter', provider);
-            }
-
-            // 更新按钮样式
-            const currentFilter = localStorage.getItem('outlook_temp_email_filter') || 'all';
-            document.querySelectorAll('.provider-filter-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.provider === currentFilter);
-            });
-            if (accountsCache['temp']) {
-                renderTempEmailList(accountsCache['temp']);
             }
         }
 

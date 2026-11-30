@@ -718,7 +718,15 @@ SMTP_FORWARD_PROVIDERS = ('outlook', 'qq', '163', '126', 'yahoo', 'aliyun', 'cus
 # 数据库文件
 DATABASE = os.getenv("DATABASE_PATH", str(default_database_path()))
 
+# 内置皮肤只保留「简约」：classic / editorial / glass 已下线，
+# 这些 ID 常量仅用于识别历史配置并回退到默认皮肤。
 SKIN_CLASSIC_ID = 'classic'
+SKIN_EDITORIAL_ID = 'editorial'
+SKIN_GLASS_ID = 'glass'
+SKIN_MINIMAL_ID = 'minimal'
+BUILTIN_SKIN_IDS = (SKIN_MINIMAL_ID,)
+LEGACY_BUILTIN_SKIN_IDS = (SKIN_CLASSIC_ID, SKIN_EDITORIAL_ID, SKIN_GLASS_ID)
+DEFAULT_SKIN_ID = SKIN_MINIMAL_ID
 SKIN_SOURCE_BUILTIN = 'builtin'
 SKIN_SOURCE_UPLOAD = 'upload'
 SKIN_SOURCE_GIT = 'git'
@@ -743,7 +751,6 @@ INDEX_CSS_FILES = (
     'css/index/06-modals-toast.css',
     'css/index/07-meta.css',
     'css/index/08-responsive.css',
-    'css/index/09-icloud.css',
     'css/index/forwarding/tokens.css',
     'css/index/forwarding/base.css',
     'css/index/10-forwarding.css',
@@ -752,7 +759,6 @@ INDEX_CSS_FILES = (
 INDEX_JS_FILES = (
     'js/index/01-core.js',
     'js/index/02-groups.js',
-    'js/index/03-temp-emails.js',
     'js/index/04-accounts.js',
     'js/index/05-emails.js',
     'js/index/06-utils-oauth.js',
@@ -763,7 +769,6 @@ INDEX_JS_FILES = (
     'js/index/11-email-shares.js',
     'js/index/12-outlook-upload-accounts.js',
     'js/index/13-projects.js',
-    'js/index/14-icloud.js',
     'js/index/15-forwarding.js',
     'js/index/16-refresh-strategy.js',
 )
@@ -2235,7 +2240,7 @@ def init_db():
     cursor.execute('''
         INSERT OR IGNORE INTO settings (key, value)
         VALUES ('active_skin_id', ?)
-    ''', (SKIN_CLASSIC_ID,))
+    ''', (DEFAULT_SKIN_ID,))
     cursor.execute('''
         INSERT OR IGNORE INTO settings (key, value)
         VALUES ('skin_last_error', '')
@@ -2876,15 +2881,15 @@ def get_dompurify_asset_hash() -> str:
     return compute_static_assets_hash((DOMPURIFY_JS_FILE,))
 
 
-def get_builtin_editorial_skin_css_path() -> Path:
-    return Path(app.static_folder) / 'css' / 'editorial.css'
+def get_builtin_skin_css_path(skin_id: str) -> Path:
+    return Path(app.static_folder) / 'css' / f'{normalize_skin_id(skin_id)}.css'
 
 
-def get_builtin_editorial_skin_asset_hash() -> str:
+def get_builtin_skin_asset_hash(skin_id: str) -> str:
     try:
-        return compute_skin_file_hash(get_builtin_editorial_skin_css_path())
+        return compute_skin_file_hash(get_builtin_skin_css_path(skin_id))
     except Exception:
-        return 'editorial'
+        return normalize_skin_id(skin_id) or DEFAULT_SKIN_ID
 
 
 def read_skin_json(path: Path) -> Dict[str, Any]:
@@ -2950,8 +2955,8 @@ def validate_skin_package_directory(package_dir: Path) -> Dict[str, Any]:
     skin_id = normalize_skin_id(manifest.get('id'))
     if not skin_id:
         raise SkinValidationError('skin.json 的 id 只能包含小写字母、数字、下划线和短横线')
-    if skin_id == SKIN_CLASSIC_ID:
-        raise SkinValidationError('classic 是内置皮肤 ID，不能用于自定义皮肤')
+    if skin_id in BUILTIN_SKIN_IDS:
+        raise SkinValidationError('内置皮肤 ID 不能用于自定义皮肤')
 
     name = str(manifest.get('name') or '').strip()
     version = str(manifest.get('version') or '').strip()
@@ -3017,37 +3022,20 @@ def write_skin_install_metadata(skin_dir: Path, metadata: Dict[str, Any]) -> Non
         json.dump(metadata, file_obj, ensure_ascii=False, indent=2, sort_keys=True)
 
 
-def build_builtin_skin_record(skin_id: str = SKIN_CLASSIC_ID, active: bool = False) -> Dict[str, Any]:
+def build_builtin_skin_record(skin_id: str = DEFAULT_SKIN_ID, active: bool = False) -> Dict[str, Any]:
     last_error = get_setting('skin_last_error', '') if active else ''
-    if skin_id == 'editorial':
-        return {
-            'id': 'editorial',
-            'name': '雅致暗蓝',
-            'version': APP_VERSION,
-            'description': '深邃幽蓝与微光边框，搭配极简大字字重，提供沉浸社论级排版质感。',
-            'entry': 'theme.css',
-            'preview': '',
-            'source_type': SKIN_SOURCE_BUILTIN,
-            'builtin': True,
-            'active': active,
-            'status': 'ok',
-            'asset_hash': get_builtin_editorial_skin_asset_hash(),
-            'last_error': last_error,
-            'git_url': '',
-            'git_ref': '',
-        }
     return {
-        'id': SKIN_CLASSIC_ID,
-        'name': '经典',
+        'id': SKIN_MINIMAL_ID,
+        'name': '简约',
         'version': APP_VERSION,
-        'description': '当前默认界面皮肤',
-        'entry': '',
+        'description': '平面简约界面：中性浅灰画布、纯白面板与 1px 描边分层，灰阶悬停反馈，无模糊与光效，明暗两套配色。',
+        'entry': 'theme.css',
         'preview': '',
         'source_type': SKIN_SOURCE_BUILTIN,
         'builtin': True,
         'active': active,
         'status': 'ok',
-        'asset_hash': SKIN_CLASSIC_ID,
+        'asset_hash': get_builtin_skin_asset_hash(SKIN_MINIMAL_ID),
         'last_error': last_error,
         'git_url': '',
         'git_ref': '',
@@ -3114,10 +3102,8 @@ def list_custom_skin_records(active_skin_id: str = '') -> List[Dict[str, Any]]:
 
 def get_skin_record_by_id(skin_id: str) -> Optional[Dict[str, Any]]:
     normalized_id = normalize_skin_id(skin_id)
-    if normalized_id == SKIN_CLASSIC_ID:
-        return build_builtin_skin_record(SKIN_CLASSIC_ID)
-    if normalized_id == 'editorial':
-        return build_builtin_skin_record('editorial')
+    if normalized_id in BUILTIN_SKIN_IDS:
+        return build_builtin_skin_record(normalized_id)
     if not normalized_id:
         return None
 
@@ -3140,7 +3126,7 @@ def get_skin_directory(record: Dict[str, Any]) -> Optional[Path]:
 def record_skin_error(skin_id: str, error: str) -> None:
     normalized_id = normalize_skin_id(skin_id)
     message = str(error or '').strip()
-    if not normalized_id or normalized_id in (SKIN_CLASSIC_ID, 'editorial'):
+    if not normalized_id or normalized_id in BUILTIN_SKIN_IDS:
         set_setting('skin_last_error', message)
         return
 
@@ -3160,28 +3146,33 @@ def clear_skin_error(skin_id: str) -> None:
 
 
 def get_configured_active_skin_id() -> str:
-    return normalize_skin_id(get_setting('active_skin_id', SKIN_CLASSIC_ID)) or SKIN_CLASSIC_ID
+    return normalize_skin_id(get_setting('active_skin_id', DEFAULT_SKIN_ID)) or DEFAULT_SKIN_ID
 
 
 def resolve_active_skin_record() -> Dict[str, Any]:
     configured_id = get_configured_active_skin_id()
+    if configured_id in LEGACY_BUILTIN_SKIN_IDS:
+        # 已下线的内置皮肤（经典 / 雅致暗蓝）：静默迁移到当前默认皮肤，避免老库反复报错提示
+        set_setting('active_skin_id', DEFAULT_SKIN_ID)
+        configured_id = DEFAULT_SKIN_ID
     record = get_skin_record_by_id(configured_id)
     if not record or record.get('status') != 'ok':
-        if configured_id not in (SKIN_CLASSIC_ID, 'editorial'):
-            record_skin_error(configured_id, f'当前皮肤 {configured_id} 不可用，已回退到 classic')
-        return build_builtin_skin_record(SKIN_CLASSIC_ID, active=True)
+        if configured_id not in BUILTIN_SKIN_IDS:
+            record_skin_error(configured_id, f'当前皮肤 {configured_id} 不可用，已回退到 {DEFAULT_SKIN_ID}')
+        return build_builtin_skin_record(DEFAULT_SKIN_ID, active=True)
 
     record['active'] = True
     return record
 
 
 def get_skin_settings_payload() -> Dict[str, Any]:
-    configured_id = get_configured_active_skin_id()
+    # 先解析活动皮肤（历史配置会在此迁移到默认皮肤），再读取配置值，避免返回过期 ID
     active_record = resolve_active_skin_record()
+    configured_id = get_configured_active_skin_id()
     effective_id = active_record['id']
     skins = [
-        build_builtin_skin_record(SKIN_CLASSIC_ID, active=effective_id == SKIN_CLASSIC_ID),
-        build_builtin_skin_record('editorial', active=effective_id == 'editorial')
+        build_builtin_skin_record(skin_id, active=effective_id == skin_id)
+        for skin_id in BUILTIN_SKIN_IDS
     ]
     skins.extend(list_custom_skin_records(active_skin_id=effective_id))
     return {
@@ -3189,7 +3180,7 @@ def get_skin_settings_payload() -> Dict[str, Any]:
         'active_skin_id': effective_id,
         'active_skin': active_record,
         'skins': skins,
-        'asset_hash': active_record.get('asset_hash') or SKIN_CLASSIC_ID,
+        'asset_hash': active_record.get('asset_hash') or DEFAULT_SKIN_ID,
     }
 
 
@@ -3211,25 +3202,24 @@ def set_active_skin(skin_id: str) -> tuple[bool, str, Optional[Dict[str, Any]]]:
 
 
 def get_active_skin_asset_hash() -> str:
-    return str(resolve_active_skin_record().get('asset_hash') or SKIN_CLASSIC_ID)
+    return str(resolve_active_skin_record().get('asset_hash') or DEFAULT_SKIN_ID)
 
 
 def get_active_skin_css() -> tuple[str, str]:
     record = resolve_active_skin_record()
-    if record.get('id') == SKIN_CLASSIC_ID:
-        return '/* classic skin: base styles */\n', SKIN_CLASSIC_ID
-    if record.get('id') == 'editorial':
+    if record.get('id') in BUILTIN_SKIN_IDS:
+        skin_id = record.get('id')
         try:
-            css_path = get_builtin_editorial_skin_css_path()
+            css_path = get_builtin_skin_css_path(skin_id)
             return css_path.read_text(encoding='utf-8'), compute_skin_file_hash(css_path)
         except Exception as exc:
-            record_skin_error('editorial', f'读取内置皮肤 CSS 失败: {exc}')
-            return '/* skin unavailable, fallback to classic */\n', SKIN_CLASSIC_ID
+            record_skin_error(skin_id, f'读取内置皮肤 CSS 失败: {exc}')
+            return '/* skin unavailable, fallback to builtin */\n', DEFAULT_SKIN_ID
 
     skin_dir = get_skin_directory(record)
     if not skin_dir:
         record_skin_error(record.get('id'), '皮肤目录不存在')
-        return '/* skin unavailable, fallback to classic */\n', SKIN_CLASSIC_ID
+        return '/* skin unavailable, fallback to builtin */\n', DEFAULT_SKIN_ID
 
     try:
         css_path = resolve_skin_package_file(skin_dir, record.get('entry', ''), 'entry')
@@ -3237,11 +3227,11 @@ def get_active_skin_css() -> tuple[str, str]:
         return css_path.read_text(encoding='utf-8'), str(record.get('asset_hash') or compute_skin_file_hash(css_path))
     except Exception as exc:
         record_skin_error(record.get('id'), f'读取皮肤 CSS 失败: {exc}')
-        return '/* skin unavailable, fallback to classic */\n', SKIN_CLASSIC_ID
+        return '/* skin unavailable, fallback to builtin */\n', DEFAULT_SKIN_ID
 
 
 def ensure_skin_id_is_installable(skin_id: str, source_type: str) -> None:
-    if skin_id in (SKIN_CLASSIC_ID, 'editorial'):
+    if skin_id in BUILTIN_SKIN_IDS:
         raise SkinValidationError(f'{skin_id} 是内置皮肤，不能覆盖')
     existing = get_skin_record_by_id(skin_id)
     if existing and existing.get('source_type') != source_type:
@@ -3428,7 +3418,7 @@ def update_git_skin_package(skin_id: str) -> Dict[str, Any]:
 
 def delete_custom_skin(skin_id: str) -> tuple[bool, str]:
     normalized_id = normalize_skin_id(skin_id)
-    if not normalized_id or normalized_id in (SKIN_CLASSIC_ID, 'editorial'):
+    if not normalized_id or normalized_id in BUILTIN_SKIN_IDS:
         return False, f'不能删除内置 {normalized_id} 皮肤'
     if get_configured_active_skin_id() == normalized_id:
         return False, '不能删除当前启用的皮肤，请先切换到其他皮肤'

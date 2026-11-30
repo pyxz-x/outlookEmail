@@ -1,0 +1,3798 @@
+/* =====================================================================
+   简约 (minimal) —— 平面简约皮肤
+   设计要点：
+   - 画布：中性浅灰底 + 纯白表面，无背景光斑、无噪点
+   - 材质：全部平面色，移除所有 backdrop-filter，降低滚动时的视觉负担
+   - 边界：1px 中性描边表达层级，只有弹层保留一层克制阴影
+   - 层级：导航 / 面板 / 卡片 用底色深浅与描边区分，不用发光与高光
+   - 暗色：同一套语义令牌，深灰表面 + 低对比描边
+   本文件在所有基础样式之后加载（active skin），用于覆盖而不破坏原结构。
+   ===================================================================== */
+/* ------------------------------------------------------------------ */
+/* 1. 设计令牌                                                          */
+/* ------------------------------------------------------------------ */
+:root {
+    /* 表面与层级（平面色，无透明叠加） */
+    --glass-blur: 0px;
+    --glass-blur-strong: 0px;
+    --glass-saturate: 100%;
+    --glass-panel: #ffffff;
+    --glass-workspace: #ffffff;
+    --glass-panel-strong: #ffffff;
+    --glass-card: #f7f8fa;
+    --glass-card-hover: #f1f3f6;
+    --glass-card-active: #eef1f5;
+    --glass-field: #ffffff;
+    --glass-mist: rgba(17, 24, 39, 0.02);
+    --glass-chrome: #ffffff;
+    --glass-line: #e4e7ec;
+    --glass-line-soft: #eceef2;
+    --glass-line-strong: #d5d9e0;
+    --glass-highlight: 0 0 rgba(0, 0, 0, 0);
+    --glass-highlight-soft: 0 0 rgba(0, 0, 0, 0);
+    --glass-shine: 0 0 rgba(0, 0, 0, 0);
+    --glass-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
+    --glass-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+    --glass-shadow-lg: 0 12px 28px -14px rgba(16, 24, 40, 0.22);
+    --glass-accent: #2f3745;
+    --glass-accent-2: #5b6473;
+    --glass-accent-soft: rgba(47, 55, 69, 0.08);
+    --glass-accent-line: rgba(47, 55, 69, 0.22);
+    --glass-paper: #ffffff;
+    --glass-danger: #d64550;
+    --glass-success: #1a9e6c;
+    --glass-radius-xl: 14px;
+    --glass-radius-lg: 12px;
+    --glass-radius: 10px;
+    --glass-radius-sm: 8px;
+    --glass-radius-xs: 6px;
+    --glass-gap: 10px;
+    --glass-edge-top: #e4e7ec;
+    --glass-edge-side: #e4e7ec;
+    --glass-edge-bottom: #e4e7ec;
+    --glass-edge-shade: rgba(16, 24, 40, 0.04);
+    --glass-hairline: #eceef2;
+
+    /* 覆盖皮肤基础令牌（light） */
+    --skin-app-bg: #f4f5f7;
+    --skin-surface: #ffffff;
+    --skin-surface-muted: #f7f8fa;
+    --skin-surface-soft: #fafbfc;
+    --skin-surface-hover: #f1f3f6;
+    --skin-border: #e4e7ec;
+    --skin-border-strong: #d5d9e0;
+    --skin-text: #1b1f27;
+    --skin-text-muted: #4d5563;
+    --skin-text-soft: #6b7381;
+    --skin-primary: #2b3341;
+    --skin-primary-hover: #39424f;
+    --skin-primary-text: #ffffff;
+    --skin-accent: #3b4655;
+    --skin-accent-soft: rgba(59, 70, 85, 0.10);
+    --skin-accent-border: rgba(59, 70, 85, 0.24);
+    --skin-danger: #d64550;
+    --skin-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+    --skin-overlay: rgba(16, 24, 40, 0.35);
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --glass-panel: #16181d;
+    --glass-workspace: #16181d;
+    --glass-panel-strong: #171a1f;
+    --glass-card: #1c1f25;
+    --glass-card-hover: #23262d;
+    --glass-card-active: #292d35;
+    --glass-field: #14161a;
+    --glass-mist: rgba(255, 255, 255, 0.03);
+    --glass-chrome: #121418;
+    --glass-line: #2a2e36;
+    --glass-line-soft: #23262c;
+    --glass-line-strong: #363b45;
+    --glass-highlight: 0 0 rgba(0, 0, 0, 0);
+    --glass-highlight-soft: 0 0 rgba(0, 0, 0, 0);
+    --glass-shine: 0 0 rgba(0, 0, 0, 0);
+    --glass-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --glass-shadow-lg: 0 14px 32px -16px rgba(0, 0, 0, 0.7);
+    --glass-accent: #e6e9ee;
+    --glass-accent-2: #9aa3b2;
+    --glass-accent-soft: rgba(230, 233, 238, 0.10);
+    --glass-accent-line: rgba(230, 233, 238, 0.24);
+    --glass-danger: #ff7a84;
+    --glass-success: #3fd39b;
+    --glass-paper: #1a1d23;
+    --glass-edge-top: #2f343d;
+    --glass-edge-side: #2a2e36;
+    --glass-edge-bottom: #22262d;
+    --glass-edge-shade: rgba(0, 0, 0, 0.3);
+    --glass-hairline: #262a31;
+
+    --skin-app-bg: #0e1013;
+    --skin-surface: #16181d;
+    --skin-surface-muted: #1a1d22;
+    --skin-surface-soft: #1c1f25;
+    --skin-surface-hover: #23262d;
+    --skin-border: #2a2e36;
+    --skin-border-strong: #363b45;
+    --skin-text: #e6e9ee;
+    --skin-text-muted: #b3bac6;
+    --skin-text-soft: #949cab;
+    --skin-primary: #e6e9ee;
+    --skin-primary-hover: #f2f4f8;
+    --skin-primary-text: #14171c;
+    --skin-accent: #cfd6e2;
+    --skin-accent-soft: rgba(207, 214, 226, 0.10);
+    --skin-accent-border: rgba(207, 214, 226, 0.22);
+    --skin-danger: #ff7a84;
+    --skin-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --skin-overlay: rgba(6, 8, 11, 0.66);
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. 画布：纯净底色                                                    */
+/* ------------------------------------------------------------------ */
+html {
+    background-color: var(--skin-app-bg);
+}
+
+body {
+    background-color: var(--skin-app-bg);
+    background-image: none;
+    color: var(--skin-text);
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. 导航栏：悬浮玻璃条                                                */
+/* ------------------------------------------------------------------ */
+.navbar {
+    border-bottom: 1px solid var(--glass-line);
+    background: var(--glass-chrome);
+    box-shadow: var(--glass-shadow-sm);
+}
+
+.navbar::after {
+    content: "";
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: -1px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--glass-accent-line), transparent);
+    pointer-events: none;
+}
+
+.navbar-brand,
+.navbar-title {
+    letter-spacing: 0.01em;
+}
+
+.navbar-icon-btn,
+.navbar-btn {
+    border-radius: var(--glass-radius-sm);
+    border: 1px solid transparent;
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.navbar-icon-btn:hover,
+.navbar-btn:hover {
+    background: var(--glass-card-hover);
+    border-color: var(--glass-line);
+    box-shadow: var(--glass-highlight-soft);
+}
+
+.navbar-btn.active,
+.navbar-icon-btn.is-active {
+    background: var(--glass-card-active);
+    border-color: var(--glass-line);
+    box-shadow: var(--glass-highlight);
+}
+
+.navbar-actions-menu {
+    border-radius: var(--glass-radius);
+    border: 1px solid var(--glass-line);
+    background: var(--glass-panel-strong);
+    box-shadow: var(--glass-shadow);
+}
+
+/* 通用下拉 / 悬浮菜单玻璃化 */
+.navbar-dropdown-menu,
+.account-menu-panel,
+.tag-filter-panel,
+.provider-filter-menu,
+.sort-menu,
+.more-menu,
+.context-menu {
+    border: 1px solid var(--glass-line) !important;
+    border-radius: var(--glass-radius) !important;
+    background: var(--glass-panel-strong) !important;
+    box-shadow: var(--glass-shadow) !important;
+    overflow: hidden;
+}
+
+.dropdown-item,
+.account-action-btn,
+.tag-filter-item,
+.provider-filter-item,
+.sort-option {
+    border-radius: var(--glass-radius-xs) !important;
+    color: var(--skin-text);
+}
+
+.dropdown-item:hover,
+.account-action-btn:hover,
+.tag-filter-item:hover,
+.provider-filter-item:hover,
+.sort-option:hover {
+    background: var(--glass-card-hover) !important;
+    color: var(--skin-text);
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. 主框架：三栏玻璃卡片                                              */
+/* ------------------------------------------------------------------ */
+.email-detail-panel,
+.group-panel,
+.account-panel,
+.email-list-panel {
+    background-color: var(--glass-panel);
+    background-image: linear-gradient(168deg, rgba(17, 24, 39, 0.026) 0%, rgba(17, 24, 39, 0.000) 42%, rgba(120, 128, 144, 0.08) 100%);
+    border: 1px solid var(--glass-edge-side);
+    border-top-color: var(--glass-edge-top);
+    border-bottom-color: var(--glass-edge-bottom);
+    border-radius: var(--glass-radius-lg);
+    box-shadow: var(--glass-shadow), var(--glass-shine), 0 2px 6px rgba(22, 25, 32, 0.08);
+    overflow: hidden;
+}
+
+/* 顶部玻璃高光：一道细长的水平反光，强化“玻璃切面”的厚度感 */
+.group-panel::before,
+.account-panel::before,
+.email-list-panel::before,
+.email-detail-panel::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 18px;
+    right: 18px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(17, 24, 39, 0.117) 32%, rgba(17, 24, 39, 0.072) 60%, transparent);
+    opacity: 0.9;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.group-panel::after,
+.account-panel::after,
+.email-list-panel::after,
+.email-detail-panel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0.05;
+    background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 150px 150px;
+    border-radius: inherit;
+    mix-blend-mode: overlay;
+}
+
+:root[data-theme="dark"] .group-panel::after,
+:root[data-theme="dark"] .account-panel::after,
+:root[data-theme="dark"] .email-list-panel::after,
+:root[data-theme="dark"] .email-detail-panel::after {
+    opacity: 0.08;
+    mix-blend-mode: soft-light;
+}
+
+:root[data-theme="dark"] .group-panel::before,
+:root[data-theme="dark"] .account-panel::before,
+:root[data-theme="dark"] .email-list-panel::before,
+:root[data-theme="dark"] .email-detail-panel::before {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26) 32%, rgba(255, 255, 255, 0.12) 60%, transparent);
+}
+
+@media (min-width: 769px) {
+    .group-panel,
+    .account-panel,
+    .email-list-panel,
+    .email-detail-panel {
+        position: relative;
+    }
+}
+
+/* 移动端：面板沿用 fixed 抽屉定位，玻璃层只需去掉圆角冲突 */
+@media (max-width: 768px) {
+    .group-panel,
+    .account-panel,
+    .email-list-panel,
+    .email-detail-panel {
+        position: fixed;
+    }
+
+    .email-list-panel,
+    .email-detail-panel {
+        position: relative;
+    }
+}
+
+.email-detail-panel {
+    border-right: 1px solid var(--glass-edge-side);
+}
+
+/* 分隔线：由面板间隙承担，弱化内部硬边 */
+.group-panel,
+.account-panel,
+.email-list-panel {
+    border-right-color: var(--glass-edge-side);
+}
+
+.panel-header,
+.account-panel-header,
+.email-list-header,
+.email-detail-toolbar {
+    border-bottom: 1px solid var(--glass-line-soft);
+    background: linear-gradient(180deg, rgba(17, 24, 39, 0.018), rgba(17, 24, 39, 0.002));
+}
+
+:root[data-theme="dark"] .panel-header,
+:root[data-theme="dark"] .account-panel-header,
+:root[data-theme="dark"] .email-list-header,
+:root[data-theme="dark"] .email-detail-toolbar {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015));
+}
+
+.panel-title,
+.account-panel-title,
+.email-list-title,
+.email-detail-title {
+    letter-spacing: 0.01em;
+}
+
+/* ------------------------------------------------------------------ */
+/* 5. 分组面板                                                          */
+/* ------------------------------------------------------------------ */
+.group-item {
+    border-radius: var(--glass-radius-sm);
+    border: 1px solid transparent;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.group-item:hover {
+    background: var(--glass-card-hover);
+    border-color: var(--glass-line-soft);
+}
+
+.group-item.active {
+    background: var(--glass-card-active);
+    border-color: var(--glass-line);
+    box-shadow: var(--glass-highlight-soft), var(--glass-shadow-sm);
+    font-weight: 600;
+}
+
+.panel-action-btn {
+    border-radius: var(--glass-radius-xs);
+    border: 1px solid transparent;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.panel-action-btn:hover {
+    background: var(--glass-card-hover);
+    border-color: var(--glass-line);
+}
+
+/* ------------------------------------------------------------------ */
+/* 6. 账号面板                                                          */
+/* ------------------------------------------------------------------ */
+.account-panel-header-actions {
+    background: var(--glass-card) !important;
+    border: 1px solid var(--glass-line) !important;
+    border-radius: var(--glass-radius-sm) !important;
+    box-shadow: var(--glass-highlight-soft) !important;
+}
+
+.account-toolbar {
+    background: linear-gradient(180deg, rgba(17, 24, 39, 0.021), rgba(17, 24, 39, 0.000)) !important;
+    border-bottom: 1px solid var(--glass-line-soft);
+}
+
+:root[data-theme="dark"] .account-toolbar {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0)) !important;
+}
+
+.search-input,
+.search-scope-select,
+.account-page-size-select,
+.batch-select,
+.form-input,
+.form-select,
+.form-textarea,
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="number"],
+input[type="search"],
+input[type="url"],
+select,
+textarea {
+    background-color: var(--glass-field) !important;
+    border: 1px solid var(--glass-edge-side) !important;
+    border-bottom-color: var(--glass-edge-bottom) !important;
+    border-radius: var(--glass-radius-sm) !important;
+    color: var(--skin-text);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(30, 41, 59, 0.04);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.search-input:focus,
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: none;
+    border-color: var(--glass-accent-line) !important;
+    background-color: var(--glass-panel-strong) !important;
+    box-shadow: 0 0 0 3px var(--glass-accent-soft), var(--glass-highlight);
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: var(--skin-text-soft);
+}
+
+.sort-btn,
+.provider-filter-btn,
+.account-filter-btn,
+.page-size-btn {
+    background: var(--glass-card) !important;
+    border: 1px solid var(--glass-line-soft) !important;
+    border-radius: var(--glass-radius-sm) !important;
+    color: var(--skin-text-muted);
+    box-shadow: var(--glass-highlight-soft);
+}
+
+.sort-btn:hover,
+.provider-filter-btn:hover,
+.account-filter-btn:hover,
+.page-size-btn:hover {
+    background: var(--glass-card-hover) !important;
+    border-color: var(--glass-line) !important;
+    color: var(--skin-text);
+}
+
+.account-list {
+    padding: 10px 10px 14px;
+}
+
+.account-item {
+    background: var(--glass-card);
+    border: 1px solid var(--glass-line-soft);
+    border-radius: var(--glass-radius);
+    box-shadow: var(--glass-highlight-soft);
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.account-item:hover {
+    background: var(--glass-card-hover);
+    border-color: var(--glass-line);
+    transform: translateY(-1px);
+    box-shadow: var(--glass-shadow-sm), var(--glass-highlight);
+}
+
+.account-item.active {
+    background: var(--glass-card-active);
+    border-color: var(--glass-accent-line);
+    box-shadow: 0 0 0 1px var(--glass-accent-line) inset, var(--glass-shadow-sm), var(--glass-highlight);
+}
+
+.account-menu-trigger {
+    border-radius: var(--glass-radius-xs);
+    border: 1px solid transparent;
+}
+
+.account-menu-trigger:hover,
+.account-item.menu-open .account-menu-trigger {
+    background: var(--glass-card-hover);
+    border-color: var(--glass-line);
+    color: var(--skin-text);
+}
+
+.account-action-btn:hover {
+    background: var(--glass-card-hover);
+}
+
+.account-action-btn.delete:hover,
+.account-action-btn.delete {
+    border-radius: var(--glass-radius-xs);
+}
+
+.tag-pill,
+.provider-pill,
+.account-tag {
+    border-radius: 999px;
+    border: 1px solid var(--glass-line);
+    background: var(--glass-card);
+    color: var(--skin-text-muted);
+}
+
+.tag-pill.active,
+.provider-pill.active {
+    background: var(--glass-accent-soft);
+    border-color: var(--glass-accent-line);
+    color: var(--skin-primary);
+}
+
+/* 批量操作条：更强的悬浮玻璃 */
+.batch-action-bar {
+    border: 1px solid var(--glass-line) !important;
+    border-radius: var(--glass-radius) !important;
+    background: var(--glass-panel-strong) !important;
+    box-shadow: var(--glass-shadow-lg) !important;
+}
+
+.batch-btn {
+    border-radius: var(--glass-radius-xs);
+    border: 1px solid var(--glass-line-soft);
+    background: var(--glass-card);
+    color: var(--skin-text);
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.batch-btn:hover {
+    background: var(--glass-card-hover);
+    border-color: var(--glass-line);
+}
+
+/* ------------------------------------------------------------------ */
+/* 7. 邮件列表与详情                                                    */
+/* ------------------------------------------------------------------ */
+.email-list {
+    padding: 10px 10px 14px;
+}
+
+.email-item {
+    background: var(--glass-card) !important;
+    border: 1px solid var(--glass-line-soft) !important;
+    border-radius: var(--glass-radius) !important;
+    box-shadow: var(--glass-highlight-soft);
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.email-item:hover {
+    background: var(--glass-card-hover) !important;
+    border-color: var(--glass-line) !important;
+    transform: translateY(-1px);
+    box-shadow: var(--glass-shadow-sm), var(--glass-highlight);
+}
+
+.email-item.unread {
+    background: var(--glass-card) !important;
+}
+
+.email-item.active {
+    background: var(--glass-card-active) !important;
+    border-color: var(--glass-accent-line) !important;
+    box-shadow: 0 0 0 1px var(--glass-accent-line) inset, var(--glass-shadow-sm), var(--glass-highlight);
+}
+
+.email-item-subject,
+.email-item-from {
+    color: var(--skin-text);
+}
+
+.email-detail-header {
+    border-bottom: 1px solid var(--glass-line-soft);
+    background: transparent;
+}
+
+.email-detail-body {
+    background: var(--glass-paper) !important;
+    color: var(--skin-text);
+    border-radius: var(--glass-radius);
+}
+
+/* 注意：.email-body 同时是「邮件列表行」的内容容器（static/js/index/05-emails.js:1167），
+   不能整块刷成信纸，否则暗色下每行都变成浅色块。 */
+.email-item .email-body,
+.email-item .email-content {
+    background: transparent !important;
+    border-radius: 0;
+    color: inherit;
+}
+
+.email-detail-body .email-body-text {
+    color: #2b3448;
+}
+
+:root[data-theme="dark"] .email-detail-body .email-body-text {
+    color: #2b3448;
+}
+
+.email-detail-body iframe,
+.email-content iframe,
+iframe.email-body-frame {
+    background: var(--glass-paper) !important;
+    border-radius: var(--glass-radius-sm) !important;
+    border: 1px solid var(--glass-line-soft) !important;
+}
+
+.email-attachments {
+    background: linear-gradient(180deg, rgba(17, 24, 39, 0.021), rgba(17, 24, 39, 0.000)) !important;
+    border: 1px solid var(--glass-line-soft);
+    border-radius: var(--glass-radius);
+}
+
+:root[data-theme="dark"] .email-attachments {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.01)) !important;
+}
+
+.attachment-item {
+    background: var(--glass-card);
+    border: 1px solid var(--glass-line-soft);
+    border-radius: var(--glass-radius-sm);
+}
+
+.attachment-item:hover {
+    background: var(--glass-card-hover);
+    border-color: var(--glass-line);
+}
+
+.email-toolbar-btn,
+.detail-action-btn,
+.toolbar-btn {
+    background: var(--glass-card);
+    border: 1px solid var(--glass-line-soft);
+    border-radius: var(--glass-radius-xs);
+    color: var(--skin-text-muted);
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.email-toolbar-btn:hover,
+.detail-action-btn:hover,
+.toolbar-btn:hover {
+    background: var(--glass-card-hover);
+    border-color: var(--glass-line);
+    color: var(--skin-text);
+}
+
+.empty-state,
+.email-empty {
+    color: var(--skin-text-soft);
+}
+
+/* 全屏邮件查看：玻璃遮罩 + 深色玻璃头 + 信纸正文 */
+.fullscreen-email-modal {
+    background: var(--skin-overlay) !important;
+}
+
+.fullscreen-email-header {
+    background: rgba(18, 25, 41, 0.72) !important;
+    border-bottom: 1px solid rgba(17, 24, 39, 0.016) !important;
+    color: #f6f8ff;
+}
+
+.fullscreen-email-content {
+    background: var(--glass-paper) !important;
+    margin: 16px;
+    border-radius: var(--glass-radius-xl);
+    border: 1px solid var(--glass-line);
+    box-shadow: var(--glass-shadow-lg);
+}
+
+.fullscreen-email-content .email-body-text {
+    color: #2b3448;
+}
+
+/* 原文弹窗：保留等宽暗色底，但做成圆角玻璃板 */
+.raw-email-content {
+    background: rgba(12, 18, 32, 0.92) !important;
+    color: #dfe6f5 !important;
+    border-radius: 0 0 var(--glass-radius-xl) var(--glass-radius-xl);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* ------------------------------------------------------------------ */
+/* 8. 弹窗 / 抽屉 / 提示                                                */
+/* ------------------------------------------------------------------ */
+.modal {
+    background: var(--skin-overlay);
+}
+
+.modal-content {
+    background: var(--glass-panel-strong) !important;
+    border: 1px solid var(--glass-line) !important;
+    border-radius: var(--glass-radius-xl) !important;
+    box-shadow: var(--glass-shadow-lg) !important;
+}
+
+.modal-header {
+    border-bottom: 1px solid var(--glass-line-soft);
+    background: linear-gradient(180deg, rgba(17, 24, 39, 0.026), rgba(17, 24, 39, 0.000));
+    border-radius: var(--glass-radius-xl) var(--glass-radius-xl) 0 0;
+}
+
+:root[data-theme="dark"] .modal-header {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0));
+}
+
+.modal-footer {
+    border-top: 1px solid var(--glass-line-soft) !important;
+    background: rgba(17, 24, 39, 0.021) !important;
+    border-radius: 0 0 var(--glass-radius-xl) var(--glass-radius-xl);
+}
+
+:root[data-theme="dark"] .modal-footer {
+    background: rgba(255, 255, 255, 0.04) !important;
+}
+
+.modal-close {
+    border-radius: 999px;
+    border: 1px solid transparent;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.modal-close:hover {
+    background: var(--glass-card-hover);
+    border-color: var(--glass-line);
+    transform: rotate(90deg);
+}
+
+.settings-panel,
+.skin-card,
+.error-card,
+.release-notice-modal-content {
+    background: var(--glass-mist) !important;
+    border: 1px solid var(--glass-line-soft) !important;
+    border-radius: var(--glass-radius) !important;
+    box-shadow: var(--glass-highlight-soft);
+}
+
+/* 设置弹窗本体：保持在主玻璃层之上、内部面板做成半透雾面卡片 */
+.settings-modal-content {
+    background: var(--glass-panel-strong) !important;
+    border: 1px solid var(--glass-line) !important;
+    border-radius: var(--glass-radius-xl) !important;
+    box-shadow: var(--glass-shadow-lg), var(--glass-shine) !important;
+}
+
+.skin-card:hover {
+    background: var(--glass-card-hover) !important;
+    box-shadow: var(--glass-shadow-sm), var(--glass-highlight);
+}
+
+.skin-card.active,
+.skin-card.is-active {
+    border-color: var(--glass-accent-line) !important;
+    box-shadow: 0 0 0 1px var(--glass-accent-line) inset, var(--glass-shadow-sm) !important;
+}
+
+.settings-tab,
+.settings-nav-item {
+    border-radius: var(--glass-radius-sm);
+    border: 1px solid transparent;
+}
+
+.settings-tab:hover,
+.settings-nav-item:hover {
+    background: var(--glass-card-hover);
+    border-color: var(--glass-line-soft);
+}
+
+.settings-tab.active,
+.settings-nav-item.active {
+    background: var(--glass-card-active);
+    border-color: var(--glass-line);
+    box-shadow: var(--glass-highlight-soft);
+}
+
+/* 移动端抽屉遮罩 */
+.mobile-panel-overlay,
+.panel-overlay {
+    background: var(--skin-overlay);
+}
+
+/* 按钮体系 */
+.btn {
+    border-radius: var(--glass-radius-sm);
+    border: 1px solid transparent;
+    font-weight: 550;
+    letter-spacing: 0.01em;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.btn:active {
+    transform: translateY(1px) scale(0.995);
+}
+
+.btn-primary {
+    background-image: linear-gradient(135deg, var(--glass-accent) 0%, var(--glass-accent-2) 100%);
+    background-color: var(--glass-accent);
+    color: #ffffff;
+    box-shadow: 0 10px 24px -14px rgba(28, 34, 48, 0.55), var(--glass-highlight-soft);
+}
+
+.btn-primary:hover {
+    background-image: linear-gradient(135deg, #333b4b 0%, #59637a 100%);
+    box-shadow: 0 14px 30px -14px rgba(28, 34, 48, 0.62), var(--glass-highlight);
+}
+
+.btn-secondary {
+    background: var(--glass-card);
+    border-color: var(--glass-line);
+    color: var(--skin-text);
+    box-shadow: var(--glass-highlight-soft);
+}
+
+.btn-secondary:hover {
+    background: var(--glass-card-hover);
+    border-color: var(--glass-line-strong, var(--glass-line));
+}
+
+.btn-danger {
+    background-image: linear-gradient(135deg, #ef5b6b 0%, #d93a52 100%);
+    color: #ffffff;
+    box-shadow: 0 10px 24px -14px rgba(217, 58, 82, 0.85);
+}
+
+.btn-danger:hover {
+    background-image: linear-gradient(135deg, #f46d7c 0%, #e2475f 100%);
+}
+
+.btn-warning {
+    background-image: linear-gradient(135deg, #f7b955 0%, #ee9d2b 100%);
+    color: #2a1c00;
+}
+
+.btn[disabled],
+.btn:disabled {
+    opacity: 0.5;
+    box-shadow: none;
+}
+
+/* Toast */
+.toast {
+    border-radius: var(--glass-radius) !important;
+    border: 1px solid rgba(17, 24, 39, 0.023);
+    background: rgba(19, 21, 26, 0.8) !important;
+    color: #f6f8ff !important;
+    box-shadow: 0 24px 50px -22px rgba(6, 8, 12, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+    letter-spacing: 0.01em;
+}
+
+.toast.success {
+    background: rgba(15, 84, 62, 0.82) !important;
+    border-color: rgba(110, 231, 183, 0.34);
+}
+
+.toast.error {
+    background: rgba(120, 22, 40, 0.85) !important;
+    border-color: rgba(255, 160, 174, 0.34);
+}
+
+/* ------------------------------------------------------------------ */
+/* 9. 滚动条与选区                                                      */
+/* ------------------------------------------------------------------ */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(150, 154, 163, 0.45) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(150, 154, 163, 0.4);
+    border: 3px solid transparent;
+    background-clip: content-box;
+    border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(150, 154, 163, 0.65);
+    background-clip: content-box;
+}
+
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb {
+    background: rgba(226, 232, 240, 0.22);
+    background-clip: content-box;
+}
+
+::selection {
+    background: var(--glass-accent-soft);
+    color: var(--skin-text);
+}
+
+/* ------------------------------------------------------------------ */
+/* 10. 桌面悬浮布局（≥769px）                                            */
+/* ------------------------------------------------------------------ */
+@media (min-width: 769px) {
+    .navbar {
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        height: 60px;
+        padding: 0 18px;
+        border: 1px solid var(--glass-line);
+        border-radius: var(--glass-radius);
+        box-shadow: var(--glass-shadow), var(--glass-highlight);
+    }
+
+    .navbar::after {
+        display: none;
+    }
+
+    .main-container {
+        margin-top: 84px;
+        height: calc(100vh - 96px);
+        padding: 0 var(--glass-gap) var(--glass-gap);
+        gap: var(--glass-gap);
+        background: transparent;
+    }
+
+    .content-area {
+        gap: var(--glass-gap);
+        min-width: 0;
+    }
+
+    .group-panel,
+    .account-panel,
+    .email-list-panel,
+    .email-detail-panel {
+        border: 1px solid var(--glass-line);
+        border-right: 1px solid var(--glass-line);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 11. 移动端适配（≤768px）：抽屉形态保留，仅玻璃化                       */
+/* ------------------------------------------------------------------ */
+@media (max-width: 768px) {
+    .navbar {
+        border-radius: 0 0 var(--glass-radius) var(--glass-radius);
+        border-left: none;
+        border-right: none;
+        border-top: none;
+    }
+
+    .group-panel,
+    .account-panel {
+        border: 1px solid var(--glass-line);
+        border-left: none;
+        border-radius: 0 var(--glass-radius-lg) var(--glass-radius-lg) 0;
+        background: var(--glass-panel-strong);
+    }
+
+    .group-panel.show,
+    .account-panel.show {
+        box-shadow: var(--glass-shadow-lg);
+    }
+
+    .email-list-panel,
+    .email-detail-panel {
+        border: 1px solid var(--glass-line);
+        border-radius: var(--glass-radius-lg);
+    }
+
+    html,
+    body {
+        height: 100dvh;
+        overflow: hidden;
+    }
+
+    .main-container {
+        height: calc(100dvh - 56px);
+        padding: 0 10px 10px;
+    }
+
+    .email-list-panel,
+    .email-detail-panel {
+        width: 100%;
+        margin: 0;
+    }
+
+    .account-panel,
+    .group-panel {
+        width: min(340px, 88vw);
+        border-radius: 0 var(--glass-radius-lg) var(--glass-radius-lg) 0;
+    }
+
+    .modal-content,
+    .fullscreen-email-content,
+    .raw-email-content {
+        border-radius: var(--glass-radius-xl);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 12. 补齐：仍带实底色的局部组件                                        */
+/* ------------------------------------------------------------------ */
+/* 账号列表 / 邮件列表使用透明底，让面板的玻璃层直接透出环境光晕 */
+.account-list,
+.email-list {
+    background-color: transparent !important;
+    background-image: none !important;
+}
+
+.tag-filter-trigger {
+    background: rgba(17, 24, 39, 0.042) !important;
+    border: 1px solid var(--glass-edge-side) !important;
+    color: var(--skin-text-muted) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.tag-filter-trigger:hover,
+.tag-filter-dropdown.open .tag-filter-trigger {
+    background: var(--glass-card-hover) !important;
+    border-color: var(--glass-accent-line) !important;
+    color: var(--skin-text) !important;
+    box-shadow: var(--glass-highlight-soft);
+}
+
+.tag-filter-trigger-count {
+    background: var(--glass-accent-soft) !important;
+    color: var(--skin-primary) !important;
+    border: 1px solid var(--glass-accent-line);
+}
+
+.empty-state-refresh-btn {
+    background: var(--glass-card) !important;
+    border: 1px solid var(--glass-line) !important;
+    color: var(--skin-text) !important;
+    box-shadow: var(--glass-highlight-soft), var(--glass-shadow-sm);
+}
+
+.empty-state-refresh-btn:hover {
+    background: var(--glass-card-hover) !important;
+    border-color: var(--glass-accent-line) !important;
+    box-shadow: var(--glass-highlight), var(--glass-shadow-sm);
+}
+
+.account-pagination-footer,
+.email-pagination-footer {
+    background: var(--glass-card) !important;
+    border: 1px solid var(--glass-line-soft) !important;
+    border-radius: var(--glass-radius-sm) !important;
+    box-shadow: var(--glass-highlight-soft);
+}
+
+/* 空状态：做成"内嵌玻璃槽位"，让大面积空白有边界，同时统一三栏的视觉锚点 */
+.empty-state {
+    color: var(--skin-text-muted);
+    margin: 8px !important;
+    padding: 30px 18px !important;
+    border: 1px solid rgba(17, 24, 39, 0.059) !important;
+    border-radius: var(--glass-radius-lg) !important;
+    background: rgba(17, 24, 39, 0.012) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -18px 40px -30px rgba(20, 24, 34, 0.24) !important;
+    gap: 10px !important;
+}
+
+:root[data-theme="dark"] .empty-state {
+    border-color: rgba(255, 255, 255, 0.09) !important;
+    background: rgba(255, 255, 255, 0.035) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+}
+
+.empty-state-icon {
+    opacity: 0.42;
+    filter: saturate(0.85);
+}
+
+.empty-state-text {
+    color: var(--skin-text) !important;
+    opacity: 0.82;
+    font-size: 13px;
+    letter-spacing: 0.01em;
+}
+
+/* 渠道胶囊：实心底色改为玻璃 / accent 半透明 */
+.provider-filter-btn {
+    background: rgba(17, 24, 39, 0.039) !important;
+    border: 1px solid var(--glass-edge-side) !important;
+    color: var(--skin-text-muted) !important;
+    border-radius: 999px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
+}
+
+.provider-filter-btn:hover {
+    background: var(--glass-card-hover) !important;
+    border-color: var(--glass-line) !important;
+    color: var(--skin-text) !important;
+}
+
+.provider-filter-btn.active {
+    background: rgba(38, 45, 59, 0.94) !important;
+    border-color: rgba(38, 45, 59, 0.94) !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 14px -8px rgba(20, 24, 34, 0.6) !important;
+}
+
+/* 计数徽标：白色实心块 → 玻璃小胶囊 */
+.group-count {
+    background: rgba(150, 154, 163, 0.16) !important;
+    color: var(--skin-text-muted) !important;
+    border: 1px solid var(--glass-line-soft);
+    border-radius: 999px;
+}
+
+.group-item.active .group-count {
+    background: var(--glass-accent-soft) !important;
+    color: var(--skin-primary) !important;
+    border-color: var(--glass-accent-line);
+}
+
+/* 选中分组：accent 玻璃 + 左侧光条（复用基础样式的 border-left 槽位） */
+.group-item.active {
+    background: var(--glass-card-active) !important;
+    border-left-color: var(--glass-accent) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), var(--glass-shadow-sm) !important;
+}
+
+:root[data-theme="dark"] .group-item.active {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--glass-shadow-sm) !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* 13. 降级与无障碍                                                     */
+@media (prefers-contrast: more) {
+    :root {
+        --glass-panel: rgba(255, 255, 255, 0.92);
+        --glass-panel-strong: #ffffff;
+        --glass-card: rgba(255, 255, 255, 0.96);
+        --glass-line: rgba(15, 23, 42, 0.32);
+        --glass-line-soft: rgba(15, 23, 42, 0.22);
+    }
+
+    :root[data-theme="dark"] {
+        --glass-panel: rgba(20, 28, 45, 0.94);
+        --glass-panel-strong: #101827;
+        --glass-card: rgba(28, 38, 58, 0.96);
+        --glass-line: rgba(255, 255, 255, 0.34);
+        --glass-line-soft: rgba(255, 255, 255, 0.22);
+    }
+}
+
+
+/* ------------------------------------------------------------------ */
+/* 16. 暗色主题专用修正                                                  */
+/* ------------------------------------------------------------------ */
+/* 暗色下控件应保持「深色玻璃」，避免浅底反色块 */
+:root[data-theme="dark"] .tag-filter-trigger,
+:root[data-theme="dark"] .provider-filter-btn,
+:root[data-theme="dark"] .empty-state-refresh-btn,
+:root[data-theme="dark"] .account-pagination-footer,
+:root[data-theme="dark"] .email-pagination-footer,
+:root[data-theme="dark"] .app-version-chip {
+    background: rgba(28, 37, 60, 0.52) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    color: var(--skin-text-muted) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.3) !important;
+}
+
+:root[data-theme="dark"] .tag-filter-trigger:hover,
+:root[data-theme="dark"] .provider-filter-btn:hover,
+:root[data-theme="dark"] .empty-state-refresh-btn:hover {
+    background: rgba(54, 59, 69, 0.7) !important;
+    border-color: rgba(232, 236, 243, 0.4) !important;
+    color: var(--skin-text) !important;
+}
+
+:root[data-theme="dark"] .provider-filter-btn.active {
+    background: rgba(232, 236, 243, 0.18) !important;
+    border-color: rgba(236, 239, 245, 0.55) !important;
+    color: #f5f7fa !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+
+/* 清空按钮 / 次要控件图标在暗色下提高可见度 */
+:root[data-theme="dark"] .panel-action-btn,
+:root[data-theme="dark"] .navbar-icon-btn,
+:root[data-theme="dark"] .navbar-btn,
+:root[data-theme="dark"] .panel-action-btn svg,
+:root[data-theme="dark"] .navbar-icon-btn svg {
+    color: var(--skin-text-muted);
+}
+
+/* 空状态文案：主文案更亮，副文案留层级 */
+:root[data-theme="dark"] .empty-state {
+    color: var(--skin-text-muted);
+}
+
+:root[data-theme="dark"] .empty-state-text {
+    color: var(--skin-text-soft);
+}
+
+/* 搜索占位符 */
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder {
+    color: rgba(198, 209, 230, 0.62);
+}
+
+/* 选中分组 / 卡片：暗色下用蓝紫玻璃而非实心块 */
+:root[data-theme="dark"] .group-item.active,
+:root[data-theme="dark"] .account-item.active {
+    background: rgba(56, 61, 71, 0.66) !important;
+    border-color: rgba(226, 230, 238, 0.36) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 18px -12px rgba(0, 0, 0, 0.8) !important;
+}
+
+/* 主按钮：暗色下柔和蓝紫，带内高光 */
+:root[data-theme="dark"] .btn-primary,
+:root[data-theme="dark"] .panel-action-btn.primary,
+:root[data-theme="dark"] .email-list-header .panel-action-btn {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px -12px rgba(18, 22, 30, 0.8);
+}
+
+/* 减小 banding：面板内叠一层极轻的垂直渐变 */
+:root[data-theme="dark"] .group-panel,
+:root[data-theme="dark"] .account-panel,
+:root[data-theme="dark"] .email-list-panel,
+:root[data-theme="dark"] .email-detail-panel {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 46%);
+}
+
+/* 设置弹窗内辅助文字：默认 #999 在玻璃上偏淡，统一提到 muted 层级 */
+.form-hint,
+.settings-section-head p,
+.settings-nav-item small,
+.skin-card-meta {
+    color: var(--skin-text-soft);
+}
+
+.form-hint {
+    line-height: 1.55;
+}
+
+/* 区块 kicker 胶囊玻璃化 */
+.settings-section-kicker {
+    background: var(--glass-accent-soft) !important;
+    color: var(--skin-primary) !important;
+    border: 1px solid var(--glass-accent-line);
+}
+
+/* 关闭按钮：提高可见度与命中面积 */
+.modal-close {
+    color: var(--skin-text-muted);
+    min-width: 32px;
+    min-height: 32px;
+}
+
+.modal-close:hover {
+    color: var(--skin-text);
+}
+
+/* 设置弹窗内层：极淡玻璃覆盖 + accent 选中态（避免"外玻璃内实白"） */
+.settings-nav-item,
+.settings-tab {
+    background: transparent !important;
+    border-color: transparent !important;
+}
+
+.settings-nav-item:hover,
+.settings-tab:hover {
+    background: rgba(17, 24, 39, 0.013) !important;
+    border-color: var(--glass-line-soft) !important;
+}
+
+.settings-nav-item.active,
+.settings-tab.active {
+    background: var(--glass-accent-soft) !important;
+    border-color: var(--glass-accent-line) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+
+:root[data-theme="dark"] .settings-nav-item.active,
+:root[data-theme="dark"] .settings-tab.active {
+    background: rgba(232, 236, 243, 0.14) !important;
+    border-color: rgba(236, 239, 245, 0.4) !important;
+}
+
+/* 皮肤卡片：当前项用 accent 玻璃填充，一眼可辨 */
+.skin-card.active,
+.skin-card.is-active {
+    background: var(--glass-accent-soft) !important;
+    border-color: var(--glass-accent-line) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 10px 26px -18px rgba(18, 22, 30, 0.75) !important;
+}
+
+:root[data-theme="dark"] .skin-card.active,
+:root[data-theme="dark"] .skin-card.is-active {
+    background: rgba(232, 236, 243, 0.12) !important;
+    border-color: rgba(236, 239, 245, 0.42) !important;
+}
+
+/* 上传/Git 面板与底部说明框 */
+.settings-note,
+.settings-upload-panel,
+.settings-git-panel {
+    background: var(--glass-mist) !important;
+    border: 1px solid var(--glass-line-soft) !important;
+    border-radius: var(--glass-radius) !important;
+}
+
+/* 移动端快捷条：沿用同一套玻璃令牌（基础样式为 #fcfcfd→#f4f6f9 实底渐变） */
+.mobile-quickbar {
+    background: var(--glass-chrome) !important;
+    border-bottom: 1px solid var(--glass-line-soft) !important;
+}
+
+.mobile-quickbar-btn {
+    background: var(--glass-mist) !important;
+    border: 1px solid var(--glass-line-soft) !important;
+    border-radius: 14px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+}
+
+.mobile-quickbar-btn.is-active {
+    background: var(--glass-accent-soft) !important;
+    border-color: var(--glass-accent-line) !important;
+}
+
+.mobile-quickbar-label {
+    color: var(--skin-text-soft) !important;
+}
+
+.mobile-quickbar-value {
+    color: var(--skin-text) !important;
+    font-weight: 600;
+}
+
+@media (max-width: 768px) {
+    .content-area {
+        background: transparent !important;
+        border: 1px solid var(--glass-line);
+        border-radius: var(--glass-radius-lg);
+        overflow: hidden;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 17. 单色调收尾：去掉残留的彩色符号与语义色饱和度                     */
+/* ------------------------------------------------------------------ */
+/* 空状态图标为 emoji，去掉彩色后统一为柔和灰阶 */
+.empty-state-icon {
+    filter: grayscale(1) contrast(0.92) !important;
+    opacity: 0.34 !important;
+}
+
+/* 临时邮箱分组名后的 ⚡ 标记：从彩色 emoji 变为中性符号色 */
+.group-name,
+.empty-state-text {
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 状态点与提供商标记：保留语义，但压低饱和度，避免破坏单色调 */
+.account-status-dot,
+.status-dot {
+    filter: saturate(0.55);
+}
+
+/* 标签/渠道胶囊的语义色也降饱和，仅保留可辨识度 */
+.account-status-pill.success {
+    background: rgba(58, 122, 96, 0.16) !important;
+    border-color: rgba(58, 122, 96, 0.3) !important;
+    color: #2f6b52 !important;
+}
+
+.account-status-pill.danger {
+    background: rgba(160, 62, 74, 0.14) !important;
+    border-color: rgba(160, 62, 74, 0.28) !important;
+    color: #8f3240 !important;
+}
+
+:root[data-theme="dark"] .account-status-pill.success {
+    background: rgba(96, 168, 138, 0.18) !important;
+    border-color: rgba(96, 168, 138, 0.3) !important;
+    color: #a8d8c4 !important;
+}
+
+:root[data-theme="dark"] .account-status-pill.danger {
+    background: rgba(190, 96, 108, 0.18) !important;
+    border-color: rgba(190, 96, 108, 0.32) !important;
+    color: #f0b3bd !important;
+}
+
+/* 邮件正文纸张：中性白，不带蓝调 */
+:root[data-theme="dark"] {
+    --glass-paper: rgba(244, 245, 247, 0.95);
+}
+
+/* 面板与页面的分离度：外描边 + 更沉的接触阴影，让四栏"浮"起来 */
+.group-panel,
+.account-panel,
+.email-list-panel,
+.email-detail-panel {
+    border-color: rgba(17, 24, 39, 0.111) !important;
+    box-shadow:
+        var(--glass-shine),
+        0 1px 2px rgba(20, 24, 34, 0.07),
+        0 10px 22px -14px rgba(20, 24, 34, 0.22),
+        0 30px 60px -34px rgba(20, 24, 34, 0.44) !important;
+}
+
+:root[data-theme="dark"] .group-panel,
+:root[data-theme="dark"] .account-panel,
+:root[data-theme="dark"] .email-list-panel,
+:root[data-theme="dark"] .email-detail-panel {
+    border-color: rgba(255, 255, 255, 0.17) !important;
+}
+
+/* 顶部反光条再亮一点，强化玻璃切面 */
+.group-panel::before,
+.account-panel::before,
+.email-list-panel::before,
+.email-detail-panel::before {
+    background: linear-gradient(90deg, transparent, rgba(17, 24, 39, 0.130), transparent) !important;
+    opacity: 0.9 !important;
+}
+
+/* 分组色点：基础样式是 10x10 圆角方块，单色皮肤下改成带描边的实心圆点才像"色点" */
+.group-color {
+    border-radius: 999px !important;
+    filter: grayscale(1) !important;
+    opacity: 0.55 !important;
+    box-shadow: inset 0 0 0 1px rgba(20, 24, 34, 0.22) !important;
+}
+
+:root[data-theme="dark"] .group-color {
+    opacity: 0.42 !important;
+}
+
+/* 头部当前分组 ID 徽标、菜单勾选等残留蓝色一律中性化 */
+.current-group-id {
+    background: rgba(17, 24, 39, 0.052) !important;
+    border-color: rgba(17, 24, 39, 0.086) !important;
+    color: var(--skin-text-muted) !important;
+}
+
+.account-more-btn.has-active::after {
+    background-color: var(--glass-accent) !important;
+}
+
+.account-menu-item-check {
+    color: var(--glass-accent) !important;
+}
+
+:root[data-theme="dark"] .current-group-id {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    color: var(--skin-text-muted) !important;
+}
+
+/* 空状态与次级文案：压到可读的对比度 */
+.empty-state,
+.empty-state-text {
+    color: var(--skin-text-soft) !important;
+}
+
+.empty-state-icon {
+    opacity: 0.42 !important;
+}
+
+.settings-note,
+.form-hint,
+.panel-subtitle,
+.email-list-subtitle {
+    color: var(--skin-text-soft) !important;
+}
+
+/* 面板主操作按钮：由纯黑实心改为深色玻璃渐变，透气不发死 */
+.panel-action-btn,
+.panel-action-btn-primary,
+.navbar-icon-btn {
+}
+
+.panel-action-btn-primary {
+    background-image: linear-gradient(160deg, rgba(76, 84, 99, 0.96) 0%, rgba(44, 50, 60, 0.96) 100%) !important;
+    border-color: rgba(17, 24, 39, 0.021) !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 18px -10px rgba(20, 24, 34, 0.6) !important;
+}
+
+.panel-action-btn-primary:hover {
+    background-image: linear-gradient(160deg, rgba(88, 97, 113, 1) 0%, rgba(54, 61, 73, 1) 100%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 12px 24px -12px rgba(20, 24, 34, 0.66) !important;
+}
+
+:root[data-theme="dark"] .panel-action-btn-primary {
+    background-image: linear-gradient(160deg, rgba(86, 93, 106, 0.92) 0%, rgba(54, 59, 69, 0.92) 100%) !important;
+    border-color: rgba(255, 255, 255, 0.24) !important;
+    color: #f4f6fa !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 18px -10px rgba(0, 0, 0, 0.7) !important;
+}
+
+:root[data-theme="dark"] .panel-action-btn-primary:hover {
+    background-image: linear-gradient(160deg, rgba(104, 112, 127, 0.95) 0%, rgba(68, 74, 86, 0.95) 100%) !important;
+}
+
+/* 暗色下空状态图标需要提亮，否则几乎不可见 */
+:root[data-theme="dark"] .empty-state-icon {
+    filter: grayscale(1) brightness(1.75) contrast(0.9) !important;
+    opacity: 0.5 !important;
+}
+
+:root[data-theme="dark"] .empty-state,
+:root[data-theme="dark"] .empty-state-text {
+    color: var(--skin-text-muted) !important;
+}
+
+/* 19. 顶栏右侧控件组：文字按钮与图标按钮统一为"无底"态，只用 hover 洗色区分 */
+@media (min-width: 769px) {
+    .navbar-actions-menu {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px 4px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--glass-line);
+        background: rgba(17, 24, 39, 0.044);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+
+    .navbar-actions-menu > .navbar-btn {
+        margin: 0;
+        padding: 6px 10px;
+        border: 1px solid transparent !important;
+        border-radius: 999px !important;
+        background: transparent !important;
+        color: var(--skin-text-muted) !important;
+        box-shadow: none !important;
+        font-weight: 500;
+        transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .navbar-actions-menu > .navbar-btn:hover {
+        background: rgba(17, 24, 39, 0.081) !important;
+        color: var(--skin-text) !important;
+    }
+
+    .navbar-actions-menu > .navbar-icon-btn:last-child {
+        margin-right: 4px;
+    }
+}
+
+:root[data-theme="dark"] .navbar-actions-menu {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .navbar-actions-menu > .navbar-btn {
+    color: var(--skin-text-muted) !important;
+}
+
+:root[data-theme="dark"] .navbar-actions-menu > .navbar-btn:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: var(--skin-text) !important;
+}
+
+/* 20. 暗色主按钮：反转成浅色玻璃 CTA（深色渐变 + 白字在暗色下对比不足） */
+:root[data-theme="dark"] .btn-primary {
+    background-image: linear-gradient(135deg, #f2f4f8 0%, #c9ced8 100%) !important;
+    background-color: #eef1f6 !important;
+    color: #101318 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 12px 26px -16px rgba(0, 0, 0, 0.85) !important;
+}
+
+:root[data-theme="dark"] .btn-primary:hover {
+    background-image: linear-gradient(135deg, #ffffff 0%, #d8dce4 100%) !important;
+    color: #0a0d12 !important;
+}
+
+/* 暗色下次要按钮文字略提亮，避免灰字压在深玻璃上看不清 */
+:root[data-theme="dark"] .btn-secondary {
+    color: var(--skin-text) !important;
+    border-color: rgba(226, 230, 238, 0.22) !important;
+}
+
+/* 20. 空状态图标：emoji 去色后发灰发脏，单色皮肤下改用统一的描边信笺图形 */
+.empty-state-icon {
+    font-size: 0 !important;
+    line-height: 0 !important;
+    width: 46px;
+    height: 46px;
+    background-color: currentColor;
+    opacity: 0.32;
+    filter: none !important;
+    -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='3.2'/%3E%3Cpath d='M4.4 7.4l7.6 5.6 7.6-5.6'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='3.2'/%3E%3Cpath d='M4.4 7.4l7.6 5.6 7.6-5.6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+:root[data-theme="dark"] .empty-state-icon {
+    opacity: 0.46;
+}
+
+/* 各栏用不同图形，避免三处空状态一模一样 */
+.group-panel .empty-state-icon {
+    -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%207.4A2.4%202.4%200%200%201%205.4%205h3.3l1.7%202.1h8A2.4%202.4%200%200%201%2021%209.5v7.1A2.4%202.4%200%200%201%2018.6%2019H5.4A2.4%202.4%200%200%201%203%2016.6z'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%207.4A2.4%202.4%200%200%201%205.4%205h3.3l1.7%202.1h8A2.4%202.4%200%200%201%2021%209.5v7.1A2.4%202.4%200%200%201%2018.6%2019H5.4A2.4%202.4%200%200%201%203%2016.6z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.account-panel .empty-state-icon {
+    -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3.2'%20y='4.4'%20width='17.6'%20height='15.2'%20rx='2.6'/%3E%3Cpath%20d='M3.6%2013.4h4.2l1.5%202.2h5.4l1.5-2.2h4.2'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3.2'%20y='4.4'%20width='17.6'%20height='15.2'%20rx='2.6'/%3E%3Cpath%20d='M3.6%2013.4h4.2l1.5%202.2h5.4l1.5-2.2h4.2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.email-detail-panel .empty-state-icon {
+    -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M14%203.2H8.6A2.4%202.4%200%200%200%206.2%205.6v12.8a2.4%202.4%200%200%200%202.4%202.4h7a2.4%202.4%200%200%200%202.4-2.4V7.4z'/%3E%3Cpath%20d='M13.9%203.3v4.2h4.1'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M14%203.2H8.6A2.4%202.4%200%200%200%206.2%205.6v12.8a2.4%202.4%200%200%200%202.4%202.4h7a2.4%202.4%200%200%200%202.4-2.4V7.4z'/%3E%3Cpath%20d='M13.9%203.3v4.2h4.1'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+
+/* ===================================================================== */
+/* 21. 信息架构重排 + 舒适度（桌面端）                                     */
+/* ===================================================================== */
+/* 目标：                                                                */
+/*   ① 主区域改为三段式栅格：分组（导航） / 邮箱（列表） / 工作区；        */
+/*   ② 邮件列表 + 阅读区合并成「一整块工作区」，减少四张碎卡片的割裂感；  */
+/*   ③ 统一控件高度、圆角、字号、行高与留白，让纵向节奏一致。             */
+/* 全部规则限定在桌面断点内，移动端抽屉结构保持原样。                     */
+
+:root {
+    --ui-control-h: 32px;
+    --ui-control-h-sm: 28px;
+    --ui-control-h-xs: 24px;
+    --ui-radius-xs: 8px;
+    --ui-radius-sm: 10px;
+    --ui-radius-md: 14px;
+    --ui-radius-lg: 18px;
+    --ui-font-xs: 11.5px;
+    --ui-font-sm: 12.5px;
+    --ui-font-base: 13.5px;
+    --ui-font-md: 14.5px;
+    --ui-font-lg: 19px;
+    --ui-line: var(--glass-line);
+    --ui-line-soft: var(--glass-line-soft);
+    --ui-hairline: rgba(120, 128, 145, 0.16);
+}
+
+:root[data-theme="dark"] {
+    --ui-hairline: rgba(255, 255, 255, 0.07);
+}
+
+/* ------------------------------------------------------------------ */
+/* 21.1 三段式栅格（≥1025px）                                           */
+/* ------------------------------------------------------------------ */
+@media (min-width: 1200px) {
+    .main-container {
+        display: grid;
+        grid-template-columns: 184px 320px minmax(0, 1fr);
+        align-items: stretch;
+        gap: var(--glass-gap);
+    }
+
+    body.group-panel-collapsed .main-container {
+        grid-template-columns: 0 320px minmax(0, 1fr);
+    }
+
+    .main-container > .group-panel,
+    .main-container > .account-panel,
+    .main-container > .content-area {
+        width: auto !important;
+        min-width: 0;
+        flex: none;
+    }
+
+    /* 折叠时分组栏完全让位，不留 1px 描边残影 */
+    body.group-panel-collapsed .main-container > .group-panel {
+        border-width: 0 !important;
+        overflow: hidden;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 21.2 工作区：列表 + 阅读合并为一整块玻璃表面                          */
+/* ------------------------------------------------------------------ */
+@media (min-width: 769px) {
+    .content-area {
+        gap: 0;
+        position: relative;
+        background-color: var(--glass-workspace);
+        background-image: linear-gradient(168deg, rgba(17, 24, 39, 0.023) 0%, transparent 42%, rgba(120, 128, 145, 0.06) 100%);
+        border: 1px solid var(--glass-line);
+        border-radius: var(--glass-radius-lg);
+        box-shadow: var(--glass-shadow), var(--glass-shine);
+        overflow: hidden;
+    }
+
+    .content-area > .email-list-panel,
+    .content-area > .email-detail-panel {
+        background: transparent !important;
+        background-image: none !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+
+    /* 列表与阅读之间的内部分隔：1px hairline + 极淡的投影暗示层次 */
+    .content-area > .email-list-panel {
+        border-right: 1px solid var(--ui-hairline) !important;
+        /* 列表宽度也随视口收放，平板宽度下不至于把阅读区压到不可用 */
+        width: clamp(296px, 36%, 396px);
+    }
+
+    /* 前方有 :root[data-theme="dark"] 面板描边的 !important 规则，需提高特异性压过它 */
+    :root[data-theme="dark"] .content-area > .email-list-panel {
+        border-right-color: rgba(255, 255, 255, 0.05) !important;
+    }
+
+    .content-area > .email-list-panel::before,
+    .content-area > .email-list-panel::after,
+    .content-area > .email-detail-panel::before,
+    .content-area > .email-detail-panel::after {
+        display: none !important;
+    }
+
+    /* 顶部反光条只保留一次，画在整块工作区上 */
+    .content-area::after {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(17, 24, 39, 0.111), transparent);
+        opacity: 0.75;
+        pointer-events: none;
+        z-index: 2;
+    }
+
+    :root[data-theme="dark"] .content-area::after {
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.058), transparent);
+        opacity: 0.6;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 21.3 统一面板头部：高度、内边距、字重                                 */
+/* ------------------------------------------------------------------ */
+@media (min-width: 769px) {
+    .panel-header {
+        height: 52px;
+        padding: 0 14px;
+        flex-shrink: 0;
+    }
+
+    .panel-title {
+        font-size: var(--ui-font-sm);
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--skin-text);
+    }
+
+    .account-panel-header {
+        min-height: 52px;
+        padding: 0 14px;
+        gap: 10px;
+        border-bottom: 1px solid var(--ui-hairline);
+    }
+
+    .account-panel-title {
+        font-size: var(--ui-font-base);
+        font-weight: 600;
+        letter-spacing: 0.01em;
+    }
+
+    .email-list-header {
+        padding: 14px 16px 12px;
+        border-bottom: 1px solid var(--ui-hairline);
+    }
+
+    .email-list-header h2 {
+        font-size: var(--ui-font-md);
+        font-weight: 600;
+        letter-spacing: 0.01em;
+    }
+
+    .email-detail-toolbar {
+        padding: 10px 18px;
+        border-bottom: 1px solid var(--ui-hairline);
+        min-height: 48px;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 21.4 分组栏：条目更紧凑，选中态用左侧色条 + 柔和高亮                  */
+/* ------------------------------------------------------------------ */
+@media (min-width: 769px) {
+    .group-list {
+        padding: 8px 8px 12px;
+    }
+
+    .group-name {
+        color: var(--skin-text);
+    }
+
+    .group-description,
+    .group-row-2 {
+        color: var(--skin-text-soft);
+    }
+
+    .group-panel .group-item,
+    .group-list .group-item {
+        padding: 8px 10px 8px 8px;
+        border-radius: var(--ui-radius-sm);
+        border-left-width: 0;
+        border-left-style: solid;
+        border-left-color: transparent;
+        min-height: 34px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: var(--ui-font-base);
+        transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .group-list .group-item:hover {
+        background-color: rgba(17, 24, 39, 0.044);
+    }
+
+    :root[data-theme="dark"] .group-list .group-item:hover {
+        background-color: rgba(255, 255, 255, 0.05);
+    }
+
+    .group-list .group-item.active {
+        background-color: rgba(17, 24, 39, 0.075);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 6px 14px -10px rgba(20, 24, 34, 0.5);
+        font-weight: 600;
+    }
+
+    :root[data-theme="dark"] .group-list .group-item.active {
+        background-color: rgba(255, 255, 255, 0.05);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+
+    .group-list .group-color {
+        width: 8px;
+        height: 8px;
+        flex-shrink: 0;
+    }
+
+    .group-count {
+        font-size: var(--ui-font-xs);
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 21.5 邮箱栏：工具栏压缩为统一 32px 控件，标签行横向滚动               */
+/* ------------------------------------------------------------------ */
+@media (min-width: 769px) {
+    .account-toolbar {
+        padding: 10px 14px;
+        gap: 8px;
+    }
+
+    .account-toolbar .toolbar-row {
+        gap: 8px;
+        min-height: var(--ui-control-h);
+    }
+
+    .account-toolbar .toolbar-label {
+        font-size: var(--ui-font-xs);
+        color: var(--skin-text-soft);
+        letter-spacing: 0.04em;
+        text-transform: none;
+        min-width: auto;
+    }
+
+    .search-input,
+    .account-toolbar input[type="text"],
+    .account-toolbar select {
+        height: var(--ui-control-h);
+        font-size: var(--ui-font-sm);
+        border-radius: var(--ui-radius-sm);
+        padding: 0 10px;
+    }
+
+    /* 账号栏搜索框是 textarea.search-input，base 用 min/max-height 锁死 40px */
+    .account-toolbar textarea.search-input {
+        height: 34px !important;
+        min-height: 34px !important;
+        max-height: 34px !important;
+        padding: 7px 10px;
+        line-height: 18px;
+    }
+
+    .sort-btn,
+    .provider-filter-btn,
+    .tag-filter-trigger {
+        height: var(--ui-control-h-sm);
+        min-height: var(--ui-control-h-sm);
+        padding: 0 10px;
+        font-size: var(--ui-font-xs);
+        border-radius: var(--ui-radius-xs);
+        letter-spacing: 0.01em;
+    }
+
+    .account-page-size-select {
+        height: var(--ui-control-h-sm);
+        min-height: var(--ui-control-h-sm);
+        font-size: var(--ui-font-xs);
+        border-radius: var(--ui-radius-xs);
+    }
+
+    /* 标签行：不再换行堆高，改为单行横向滚动 */
+    .account-tag-filter-slot,
+    #tagFilterContainer {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 6px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+        padding-bottom: 0;
+    }
+
+    .account-tag-filter-slot::-webkit-scrollbar,
+    #tagFilterContainer::-webkit-scrollbar {
+        display: none;
+    }
+
+    .account-list-options-row {
+        gap: 10px;
+        flex-wrap: nowrap;
+    }
+
+    .account-list {
+        padding: 8px 8px 14px;
+        row-gap: 6px;
+    }
+
+    .account-item {
+        padding: 10px 12px;
+        border-radius: var(--ui-radius-md);
+    }
+
+    /* 账号行文字：基础样式写死 #111827，暗色下几乎不可见 */
+    .account-email {
+        color: var(--skin-text);
+        font-size: var(--ui-font-base);
+        letter-spacing: 0.005em;
+    }
+
+    .account-item.inactive .account-email {
+        color: var(--skin-text-soft);
+    }
+
+    .account-meta-row {
+        color: var(--skin-text-soft);
+        font-size: var(--ui-font-xs);
+        gap: 5px;
+    }
+
+    .account-status-pill {
+        font-size: 10.5px;
+        min-height: 20px;
+        padding: 2px 8px;
+        line-height: 1.35;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 21.6 邮件列表：行距、层级与时间戳位置更易扫读                        */
+/* ------------------------------------------------------------------ */
+@media (min-width: 769px) {
+    .email-list {
+        padding: 8px 8px 16px;
+    }
+
+    .email-item {
+        margin: 0 0 6px;
+        padding: 12px 14px;
+        border-radius: var(--ui-radius-md);
+        gap: 10px;
+    }
+
+    .email-item:hover {
+        transform: none;
+    }
+
+    .email-item.active {
+        box-shadow: inset 2px 0 0 var(--glass-accent), inset 0 0 0 1px rgba(255, 255, 255, 0.62);
+    }
+
+    :root[data-theme="dark"] .email-item.active {
+        box-shadow: inset 2px 0 0 var(--glass-accent), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    }
+
+    .email-from {
+        font-size: var(--ui-font-sm);
+        font-weight: 600;
+        color: var(--skin-text);
+        letter-spacing: 0.01em;
+    }
+
+    .email-subject {
+        font-size: var(--ui-font-base);
+        line-height: 1.4;
+        letter-spacing: 0.005em;
+        /* 基础样式写死了 #111827，暗色下必须跟随皮肤文字色 */
+        color: var(--skin-text);
+    }
+
+    /* 新邮件高亮改为单色，不再用蓝色描边 */
+    .email-item.newly-synced {
+        border-color: var(--glass-accent-line);
+        box-shadow: inset 2px 0 0 var(--glass-accent);
+        animation: none;
+    }
+
+    .email-preview {
+        font-size: var(--ui-font-sm);
+        line-height: 1.5;
+        color: var(--skin-text-soft);
+        margin-top: 2px;
+    }
+
+    .email-time,
+    .email-date {
+        font-size: var(--ui-font-xs);
+        color: var(--skin-text-soft);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .email-recipient {
+        font-size: var(--ui-font-xs);
+        color: var(--skin-text-soft);
+    }
+
+    /* 未读点、附件角标原本是蓝色系，单色皮肤下改中性强调色 */
+    .email-unread-dot {
+        background: var(--glass-accent);
+        box-shadow: 0 0 0 3px var(--glass-accent-soft);
+    }
+
+    .email-attachment-indicator {
+        background: var(--glass-accent-soft);
+        border-color: var(--glass-accent-line);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 21.7 阅读区：单栏居中、行高放宽、标题更克制                          */
+/* ------------------------------------------------------------------ */
+@media (min-width: 769px) {
+    .email-detail-panel {
+        position: relative;
+    }
+
+    .email-detail-header {
+        padding: 22px 0 16px;
+        border-bottom: 1px solid var(--ui-hairline);
+    }
+
+    .email-detail-subject {
+        font-size: var(--ui-font-lg);
+        font-weight: 600;
+        line-height: 1.42;
+        letter-spacing: 0.01em;
+        color: var(--skin-text);
+        margin-bottom: 12px;
+    }
+
+    .email-detail-meta {
+        font-size: var(--ui-font-sm);
+        line-height: 1.7;
+        color: var(--skin-text-soft);
+    }
+
+    .email-detail-body {
+        padding: 20px 28px 32px;
+        /* 信纸做成"卡片"：在玻璃工作区里浮起一张浅色纸，边界更清楚 */
+        margin: 0 14px 14px;
+        border: 1px solid var(--glass-line-soft);
+        border-radius: var(--ui-radius-lg);
+        box-shadow: var(--glass-shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+        background-clip: padding-box;
+    }
+
+    /* 暗色下信纸改为"深色玻璃"，避免阅读区变成一大块白板；
+       HTML 邮件仍由 iframe 自带浅底，保证原有排版与黑字可读。 */
+    :root[data-theme="dark"] .email-detail-body {
+        background: rgba(255, 255, 255, 0.05) !important;
+        border-color: rgba(255, 255, 255, 0.05);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    :root[data-theme="dark"] .email-detail-body .email-body-text {
+        color: #e6ebf4;
+    }
+
+    :root[data-theme="dark"] .email-detail-body iframe,
+    :root[data-theme="dark"] .email-content iframe {
+        background: #f6f7f9 !important;
+    }
+
+    :root[data-theme="dark"] .email-attachments {
+        background: rgba(255, 255, 255, 0.05);
+        border-color: rgba(255, 255, 255, 0.05);
+    }
+
+    .email-body-text {
+        font-size: var(--ui-font-md);
+        line-height: 1.78;
+        color: #2b3448;
+        letter-spacing: 0.005em;
+    }
+
+    .email-attachments {
+        border-radius: var(--ui-radius-md);
+    }
+
+    /* 阅读区内容限宽居中（信纸本身仍满宽），宽屏下不再贴着左右边缘 */
+    .email-detail-header {
+        padding-left: 28px;
+        padding-right: 28px;
+        box-sizing: border-box;
+    }
+
+    .email-detail-body {
+        padding-left: 28px;
+        padding-right: 28px;
+        box-sizing: border-box;
+    }
+
+    .email-detail-header > *,
+    .email-detail-body > * {
+        max-width: 780px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    #emailDetail .email-attachments {
+        max-width: 780px;
+        margin-left: auto;
+        margin-right: auto;
+        padding: 14px 16px;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 21.10 账号栏排序按钮选中态：纯黑实心改为深色玻璃胶囊                */
+.sort-btn.active {
+    background-color: rgba(38, 45, 59, 0.9) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 14px -8px rgba(20, 24, 34, 0.5) !important;
+}
+
+.sort-btn.active:hover {
+    background-color: rgba(50, 58, 74, 0.94) !important;
+    color: #ffffff !important;
+}
+
+:root[data-theme="dark"] .sort-btn.active,
+:root[data-theme="dark"] .sort-btn.active:hover {
+    background-color: rgba(236, 240, 247, 0.9) !important;
+    color: #101318 !important;
+    box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* 21.9 阅读区空状态：不画内嵌槽位，大面积留白保持干净的玻璃面          */
+.email-detail-panel > .empty-state {
+    margin: 0 !important;
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+/* 21.8 移动端补充：合并栅格不生效，仅统一字号与圆角                    */
+/* ------------------------------------------------------------------ */
+@media (max-width: 768px) {
+    .content-area::after {
+        display: none;
+    }
+
+    .group-list .group-item,
+    .account-list .account-item,
+    .email-list .email-item {
+        border-radius: var(--ui-radius-md);
+    }
+
+    /* 阅读区：移动端收窄内边距，让正文有足够的行宽 */
+    .email-detail-toolbar {
+        padding: 8px 12px;
+        min-height: 48px;
+    }
+
+    .email-detail-header {
+        padding: 16px 16px 12px;
+    }
+
+    .email-detail-subject {
+        font-size: 17px;
+        line-height: 1.42;
+    }
+
+    .email-detail-meta {
+        font-size: 12px;
+        line-height: 1.65;
+    }
+
+    .email-detail-body {
+        padding: 16px 16px 22px;
+        margin: 0 10px 10px;
+        border-radius: var(--ui-radius-md);
+    }
+
+    .email-body-text {
+        font-size: 14px;
+        line-height: 1.72;
+    }
+}
+
+/* ======================================================================
+ * 22. 按钮与控件的尺度收敛：统一 34 / 28 两档，去掉"大而空"的观感
+ * ==================================================================== */
+.btn {
+    min-height: 34px;
+    padding: 0 14px;
+    font-size: 13px;
+    line-height: 1;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.btn-sm {
+    min-height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    border-radius: 8px;
+}
+
+.settings-inline-action .btn {
+    min-height: 34px;
+    padding: 0 12px;
+}
+
+/* 设置弹窗左侧导航：由大卡片改成紧凑条目，说明文字单行省略 */
+.settings-sidebar-list {
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.settings-sidebar-link {
+    padding: 9px 12px;
+    border-radius: 10px;
+    gap: 2px;
+}
+
+.settings-sidebar-list strong {
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.settings-sidebar-list span {
+    font-size: 11.5px;
+    line-height: 1.45;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 皮肤卡片里的操作按钮同样收紧 */
+.skin-card .btn {
+    min-height: 30px;
+    font-size: 12.5px;
+    padding: 0 12px;
+}
+
+/* 工具条按钮不再被拉伸到与两行文字同高 */
+.settings-action-row {
+    align-items: center;
+}
+
+.settings-action-row > .btn,
+.settings-inline-action > .btn {
+    flex: 0 0 auto;
+    align-self: center;
+}
+
+/* 空状态里的刷新按钮 */
+.empty-state-refresh-btn {
+    min-height: 32px;
+    padding: 0 14px;
+    font-size: 12.5px;
+    border-radius: 9px;
+}
+
+/* 弹窗关闭按钮 */
+.modal-close {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    font-size: 20px;
+    line-height: 1;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+}
+
+/* 面板头部的图标按钮与列表刷新按钮：保持 30px 视觉平衡 */
+.panel-action-btn {
+    width: 30px;
+    height: 30px;
+}
+
+.refresh-btn {
+    width: 30px;
+    height: 30px;
+}
+
+.navbar-icon-btn {
+    width: 32px;
+    height: 32px;
+}
+
+/* ============================================================
+   23. 设置面板内层组件：子面板 / 提示条 / 选项卡片
+   基础样式（static/css/index/06-modals-toast.css:1239-1263、1208-1236）
+   使用不透明白底与 #f8fafc 提示条，在暗色主题下会变成整块白板。
+   这里统一收敛到玻璃材质，保持与弹窗自身一致的透光层次。
+   ============================================================ */
+
+.settings-subpanel {
+    background: rgba(17, 24, 39, 0.047);
+    border-color: var(--glass-line-soft);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.settings-note {
+    background: rgba(17, 24, 39, 0.039);
+    border: 1px solid var(--glass-line-soft);
+    color: var(--skin-text-soft);
+}
+
+.settings-choice-card__content {
+    background: rgba(17, 24, 39, 0.052);
+    border-color: var(--glass-line-soft);
+    border-radius: 12px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.settings-choice-card input:checked + .settings-choice-card__content {
+    background: var(--glass-accent-soft);
+    border-color: var(--glass-accent-line);
+    box-shadow: inset 0 0 0 1px var(--glass-accent-line), var(--glass-shadow-sm);
+}
+
+.settings-choice-card__title {
+    color: var(--skin-text);
+}
+
+.settings-choice-card__meta {
+    color: var(--skin-text-soft);
+}
+
+/* 暗色：子面板与提示条保持极淡白光，避免出现整块白板 */
+:root[data-theme="dark"] .settings-subpanel,
+html[data-theme="dark"] .settings-subpanel {
+    background: rgba(255, 255, 255, 0.035);
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+:root[data-theme="dark"] .settings-note,
+html[data-theme="dark"] .settings-note {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.08);
+    color: var(--skin-text-soft);
+}
+
+:root[data-theme="dark"] .settings-choice-card__content,
+html[data-theme="dark"] .settings-choice-card__content {
+    background: rgba(255, 255, 255, 0.045);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="dark"] .settings-choice-card input:checked + .settings-choice-card__content,
+html[data-theme="dark"] .settings-choice-card input:checked + .settings-choice-card__content {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.24);
+}
+
+
+/* ====================================================================
+   24. 平面化收尾：把玻璃语汇换成平面语汇
+   玻璃皮肤用「半透明白 + 高光 + 模糊」表达层级；简约皮肤改为
+   「纯色表面 + 1px 描边 + 灰阶悬停」，去掉所有发光、光条与噪点。
+   ==================================================================== */
+
+/* 24.1 关闭玻璃装饰层（顶部反光条 / 磨砂颗粒 / 画布光斑） */
+.group-panel::before,
+.group-panel::after,
+.account-panel::before,
+.account-panel::after,
+.email-list-panel::before,
+.email-list-panel::after,
+.email-detail-panel::before,
+.email-detail-panel::after,
+.content-area::after,
+.navbar::before,
+.navbar::after,
+body::before,
+body::after {
+    content: none !important;
+    display: none !important;
+    background: none !important;
+}
+
+/* 24.2 导航栏：通栏白条 + 一条分隔线 */
+.navbar {
+    background: var(--glass-chrome) !important;
+    border-bottom: 1px solid var(--glass-line) !important;
+    box-shadow: none !important;
+}
+
+/* 24.3 面板：纯白表面 + 1px 描边，取消悬浮阴影 */
+.group-panel,
+.account-panel,
+.email-list-panel,
+.email-detail-panel,
+.content-area {
+    background: var(--glass-panel) !important;
+    border: 1px solid var(--glass-line) !important;
+    box-shadow: none !important;
+}
+
+.content-area {
+    overflow: hidden;
+}
+
+/* 24.4 列表行：透明底 + 灰阶悬停，选中用左侧强调线 */
+.email-item,
+.account-item,
+.group-item {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.email-item:hover,
+.account-item:hover,
+.group-item:hover {
+    background: var(--glass-card-hover);
+    box-shadow: none !important;
+}
+
+.email-item.active,
+.account-item.active,
+.group-item.active {
+    background: var(--glass-card-active) !important;
+    border-color: var(--glass-line) !important;
+    box-shadow: inset 2px 0 0 var(--glass-accent) !important;
+}
+
+/* 24.5 控件：白底 + 描边，聚焦只留一层强调环 */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea,
+.search-input {
+    background: var(--glass-field) !important;
+    border: 1px solid var(--glass-line-strong) !important;
+    box-shadow: none !important;
+    border-radius: var(--ui-radius-sm) !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
+textarea:focus,
+.search-input:focus {
+    border-color: var(--glass-accent) !important;
+    box-shadow: 0 0 0 3px var(--glass-accent-soft) !important;
+    outline: none !important;
+}
+
+/* 24.6 按钮：实色主按钮 + 描边次按钮 */
+.btn {
+    box-shadow: none !important;
+}
+
+.btn-primary {
+    background: var(--skin-primary) !important;
+    background-image: none !important;
+    color: var(--skin-primary-text) !important;
+    border: 1px solid var(--skin-primary) !important;
+    box-shadow: none !important;
+}
+
+.btn-primary:hover:not(:disabled) {
+    background: var(--skin-primary-hover) !important;
+    background-image: none !important;
+}
+
+.btn-secondary {
+    background: var(--glass-panel) !important;
+    background-image: none !important;
+    color: var(--skin-text) !important;
+    border: 1px solid var(--glass-line-strong) !important;
+    box-shadow: none !important;
+}
+
+.btn-secondary:hover:not(:disabled) {
+    background: var(--glass-card-hover) !important;
+}
+
+.panel-action-btn,
+.navbar-icon-btn,
+.refresh-btn,
+.modal-close {
+    background: transparent !important;
+    box-shadow: none !important;
+    border: 1px solid transparent !important;
+}
+
+.panel-action-btn:hover,
+.navbar-icon-btn:hover,
+.refresh-btn:hover,
+.modal-close:hover {
+    background: var(--glass-card-hover) !important;
+}
+
+.panel-action-btn-primary {
+    background: var(--skin-primary) !important;
+    background-image: none !important;
+    color: var(--skin-primary-text) !important;
+    border-color: var(--skin-primary) !important;
+    box-shadow: none !important;
+}
+
+.panel-action-btn-primary:hover {
+    background: var(--skin-primary-hover) !important;
+    background-image: none !important;
+}
+
+/* 24.7 弹层：只有遮罩与弹窗保留阴影，作为唯一的“浮起”语义 */
+.modal {
+    background: var(--skin-overlay) !important;
+}
+
+.modal-content {
+    background: var(--glass-panel) !important;
+    border: 1px solid var(--glass-line) !important;
+    box-shadow: var(--glass-shadow-lg) !important;
+}
+
+.navbar-dropdown-menu,
+.account-menu-panel {
+    background: var(--glass-panel) !important;
+    border: 1px solid var(--glass-line) !important;
+    box-shadow: var(--glass-shadow-lg) !important;
+}
+
+.toast {
+    background: #1f242c !important;
+    color: #f4f6f9 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: var(--glass-shadow-lg) !important;
+}
+
+/* 24.8 顶栏控件组：去掉半透明胶囊底 */
+.navbar-actions-menu {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.navbar-btn:hover,
+.navbar-icon-btn:hover {
+    background: var(--glass-card-hover) !important;
+    color: var(--skin-text) !important;
+}
+
+/* 24.9 渠道 / 排序 / 标签筛选：选中态用实色，未选中用描边 */
+.provider-filter-btn,
+.tag-filter-trigger,
+.sort-btn {
+    background: var(--glass-panel) !important;
+    border: 1px solid var(--glass-line) !important;
+    box-shadow: none !important;
+}
+
+.provider-filter-btn:hover,
+.tag-filter-trigger:hover,
+.sort-btn:hover {
+    background: var(--glass-card-hover) !important;
+}
+
+.provider-filter-btn.active,
+.sort-btn.active {
+    background: var(--glass-accent) !important;
+    background-image: none !important;
+    border-color: var(--glass-accent) !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+}
+
+:root[data-theme="dark"] .provider-filter-btn.active,
+:root[data-theme="dark"] .sort-btn.active {
+    background: var(--glass-accent) !important;
+    color: var(--skin-primary-text) !important;
+}
+
+.tag-filter-trigger-count {
+    background: var(--glass-card-hover) !important;
+    border: 1px solid var(--glass-line) !important;
+}
+
+/* 24.10 空状态：虚线占位，不再画玻璃槽位 */
+.empty-state {
+    background: transparent !important;
+    border: 1px dashed var(--glass-line-strong) !important;
+    box-shadow: none !important;
+}
+
+.email-detail-panel > .empty-state {
+    border-color: transparent !important;
+}
+
+/* 24.11 阅读区信纸：纯白卡片 + 细描边 */
+.email-detail-body {
+    background: var(--glass-paper) !important;
+    border: 1px solid var(--glass-line) !important;
+    box-shadow: none !important;
+}
+
+:root[data-theme="dark"] .email-detail-body {
+    background: var(--glass-paper) !important;
+    border-color: var(--glass-line) !important;
+}
+
+/* 24.12 批量操作条 / 提示条：实色 + 描边 */
+.batch-action-bar {
+    background: var(--glass-panel) !important;
+    border: 1px solid var(--glass-line) !important;
+    box-shadow: var(--glass-shadow-sm) !important;
+}
+
+.batch-btn {
+    background: var(--glass-panel) !important;
+    border: 1px solid var(--glass-line) !important;
+    box-shadow: none !important;
+}
+
+.batch-btn:hover {
+    background: var(--glass-card-hover) !important;
+}
+
+/* 24.13 设置弹窗内部：实色分区，不再叠半透明层 */
+.settings-sidebar {
+    background: var(--skin-surface-muted) !important;
+    border-right: 1px solid var(--glass-line) !important;
+}
+
+.settings-sidebar-link.active,
+.settings-nav-item.active {
+    background: var(--glass-card-active) !important;
+    box-shadow: none !important;
+}
+
+.settings-panel,
+.settings-subpanel,
+.settings-note,
+.settings-choice-card__content {
+    background: var(--glass-panel) !important;
+    border: 1px solid var(--glass-line) !important;
+    box-shadow: none !important;
+}
+
+.settings-subpanel,
+.settings-note {
+    background: var(--skin-surface-muted) !important;
+}
+
+/* 24.14 移动端：底部快捷条改为白底 + 上边线 */
+.mobile-quickbar {
+    background: var(--glass-chrome) !important;
+    border-top: 1px solid var(--glass-line) !important;
+    box-shadow: none !important;
+}
+
+.mobile-quickbar-btn {
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    box-shadow: none !important;
+}
+
+.mobile-quickbar-btn.is-active {
+    background: var(--glass-card-active) !important;
+    border-color: var(--glass-line) !important;
+    color: var(--skin-text) !important;
+}
+
+/* 24.15 滚动条：更细更淡 */
+::-webkit-scrollbar-thumb {
+    background: rgba(17, 24, 39, 0.18) !important;
+}
+
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18) !important;
+}
+
+/* ====================================================================
+   25. 简约化终检：中性色、可读性与残留的玻璃/彩色痕迹
+   ==================================================================== */
+
+/* 25.1 二级文字统一提一档对比度（浅色 #6b7381 在浅底上仅 4.2:1） */
+:root {
+    --skin-text-soft: #5a6373;
+}
+
+/* 25.2 暗色信纸：中性深灰，不再用近白纸 */
+:root[data-theme="dark"] {
+    --glass-paper: #1a1d23;
+}
+
+:root[data-theme="dark"] .email-detail-body {
+    background: var(--glass-paper) !important;
+    border-color: var(--glass-line) !important;
+    box-shadow: none !important;
+}
+
+:root[data-theme="dark"] .email-detail-body .email-body-text {
+    color: var(--skin-text) !important;
+}
+
+/* 25.3 暗色下的筛选项：去掉蓝调玻璃，改中性卡片 */
+:root[data-theme="dark"] .tag-filter-trigger,
+:root[data-theme="dark"] .provider-filter-btn,
+:root[data-theme="dark"] .empty-state-refresh-btn,
+:root[data-theme="dark"] .account-pagination-footer,
+:root[data-theme="dark"] .email-pagination-footer,
+:root[data-theme="dark"] .app-version-chip {
+    background: var(--glass-card) !important;
+    border-color: var(--glass-line) !important;
+    box-shadow: none !important;
+    color: var(--skin-text-soft) !important;
+}
+
+:root[data-theme="dark"] .tag-filter-trigger:hover,
+:root[data-theme="dark"] .provider-filter-btn:hover,
+:root[data-theme="dark"] .empty-state-refresh-btn:hover,
+:root[data-theme="dark"] .app-version-chip:hover {
+    background: var(--glass-card-hover) !important;
+    border-color: var(--glass-line-strong) !important;
+    color: var(--skin-text) !important;
+    box-shadow: none !important;
+}
+
+/* 25.4 排序 / 渠道筛选：未选中是文字按钮，选中是浅灰实心 */
+.sort-btn,
+.provider-filter-btn,
+.tag-filter-trigger {
+    color: var(--skin-text-soft) !important;
+}
+
+.sort-btn.active,
+.provider-filter-btn.active {
+    background: var(--glass-accent-soft) !important;
+    background-image: none !important;
+    border-color: var(--glass-accent-line) !important;
+    color: var(--glass-accent) !important;
+    font-weight: 600;
+    box-shadow: none !important;
+}
+
+:root[data-theme="dark"] .provider-filter-btn.active {
+    background: var(--glass-accent-soft) !important;
+    border-color: var(--glass-accent-line) !important;
+    color: var(--glass-accent) !important;
+}
+
+/* 25.5 图标按钮：统一为中性格 */
+.group-action-btn,
+.panel-action-btn,
+.navbar-icon-btn,
+.refresh-btn,
+.modal-close {
+    color: var(--skin-text-soft) !important;
+}
+
+.group-action-btn:hover,
+.panel-action-btn:hover,
+.navbar-icon-btn:hover,
+.refresh-btn:hover,
+.modal-close:hover {
+    color: var(--skin-text) !important;
+}
+
+/* 25.6 版本升级徽标：琥珀色改为中性强调 */
+.app-version-chip__upgrade-badge {
+    background: var(--glass-accent-soft) !important;
+    background-image: none !important;
+    border-color: var(--glass-accent-line) !important;
+    color: var(--glass-accent) !important;
+    box-shadow: none !important;
+}
+
+/* 25.7 弹窗内链接与发布说明：统一强调色，去掉浏览器默认蓝 */
+.modal-content a:not(.btn):not(.navbar-icon-btn),
+.release-notice-body a,
+.release-notice-card a {
+    color: var(--glass-accent) !important;
+    text-decoration-color: var(--glass-accent-line);
+}
+
+.release-notice-eyebrow,
+.release-notice-body,
+.release-notice-hint,
+.release-notice-card p,
+.release-notice-card li {
+    color: var(--skin-text-soft) !important;
+}
+
+.release-notice-card-title,
+.release-notice-version {
+    color: var(--skin-text) !important;
+}
+
+.release-notice-card,
+.release-notice-badge {
+    background: var(--skin-surface-muted) !important;
+    border-color: var(--glass-line) !important;
+    box-shadow: none !important;
+}
+
+/* 25.8 空状态：只留图标与文案，不再画线框 */
+.empty-state {
+    border: 0 !important;
+    background: transparent !important;
+}
+
+/* 25.9 高对比偏好：平面化后的对比度提升 */
+@media (prefers-contrast: more) {
+    :root {
+        --glass-panel: #ffffff;
+        --glass-panel-strong: #ffffff;
+        --glass-card: #f2f4f7;
+        --glass-line: rgba(15, 23, 42, 0.34);
+        --glass-line-soft: rgba(15, 23, 42, 0.24);
+        --skin-text-soft: #454e5c;
+    }
+
+    :root[data-theme="dark"] {
+        --glass-panel: #14161a;
+        --glass-panel-strong: #16181d;
+        --glass-card: #1f232a;
+        --glass-line: rgba(255, 255, 255, 0.34);
+        --glass-line-soft: rgba(255, 255, 255, 0.22);
+        --skin-text-soft: #c6cddb;
+    }
+}
+
+/* 25.10 移动端：快捷条与列表统一中性底色 */
+.mobile-quickbar {
+    background: var(--glass-chrome) !important;
+    border-top: 1px solid var(--glass-line) !important;
+    box-shadow: none !important;
+}
+
+.mobile-quickbar-btn {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--skin-text-soft) !important;
+}
+
+.mobile-quickbar-btn.is-active {
+    background: var(--glass-card-active) !important;
+    border-color: var(--glass-line) !important;
+    color: var(--skin-text) !important;
+}
+
+/* ====================================================================
+   26. 弹层内的细节：发布说明 / 更新进度 / 分享结果 / 错误卡片
+   这些区块的基础样式写死了浅色底（#f8fafc、#eaf4ff、#ffffff），
+   在暗色主题下会变成刺眼白块，这里统一改成语义令牌。
+   ==================================================================== */
+
+.release-notice-version,
+.release-notice-badge,
+.release-notice-hint,
+.release-notice-card,
+.windows-update-progress,
+.share-result,
+.error-card {
+    background: var(--skin-surface-muted) !important;
+    border-color: var(--glass-line) !important;
+    box-shadow: none !important;
+}
+
+.release-notice-version,
+.release-notice-card-title,
+.windows-update-progress__header strong,
+.share-result__label {
+    color: var(--skin-text) !important;
+}
+
+.release-notice-badge {
+    color: var(--glass-accent) !important;
+    font-weight: 700;
+}
+
+.release-notice-hint,
+.release-notice-card p,
+.release-notice-card li,
+.windows-update-progress__header,
+.windows-update-progress__meta,
+.share-result {
+    color: var(--skin-text-soft) !important;
+}
+
+.windows-update-progress__track {
+    background: var(--glass-card-active) !important;
+}
+
+.windows-update-progress__bar {
+    background: var(--glass-accent) !important;
+}
+
+.windows-update-progress__bar.is-indeterminate {
+    background: var(--glass-accent) !important;
+}
+
+#windowsUpdateMessage[data-state="error"],
+.windows-update-progress__header [data-state="error"] {
+    color: var(--glass-danger) !important;
+}
+
+.release-notice-modal-content {
+    background: var(--glass-panel) !important;
+    border: 1px solid var(--glass-line) !important;
+    box-shadow: var(--glass-shadow-lg) !important;
+}
+
+.share-result__row,
+.share-result input,
+.share-result textarea {
+    background: var(--glass-field) !important;
+    border-color: var(--glass-line) !important;
+    color: var(--skin-text) !important;
+}
+
+.toast {
+    background: #1f242c !important;
+    color: #f4f6f9 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.toast.error {
+    background: #b8394a !important;
+    color: #ffffff !important;
+}
+
+.toast.success {
+    background: #1f242c !important;
+}
+
+
+/* ================================================================== */
+/* 27. 终修：行式列表 / 重色块 / 暗色分隔线 / 呼吸感                    */
+/* ================================================================== */
+
+/* 27.1 邮件行：去掉「每项一张卡」的边框与底色，改为行式列表 */
+.email-list {
+    padding: 6px 6px 10px !important;
+}
+
+.email-list .email-item,
+.email-list .email-item.unread {
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    border-radius: var(--ui-radius-sm) !important;
+    box-shadow: none !important;
+    margin: 0 0 2px !important;
+    padding: 11px 12px !important;
+}
+
+.email-list .email-item:hover {
+    background: var(--glass-card-hover) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+.email-list .email-item.active {
+    background: var(--glass-card-active) !important;
+    border-color: transparent !important;
+    box-shadow: inset 2px 0 0 var(--glass-accent) !important;
+}
+
+.email-list .email-item.newly-synced {
+    border-color: transparent !important;
+    box-shadow: inset 2px 0 0 var(--glass-accent) !important;
+    animation: none !important;
+}
+
+/* 27.2 主操作按钮：深色实心方块 → 强调色软底 */
+.panel-action-btn-primary {
+    background: var(--glass-accent-soft) !important;
+    color: var(--glass-accent) !important;
+    border: 1px solid var(--glass-accent-line) !important;
+    box-shadow: none !important;
+}
+
+.panel-action-btn-primary:hover {
+    background: var(--glass-accent-line) !important;
+    color: var(--glass-accent) !important;
+}
+
+/* 27.3 空状态：去掉叠加透明度，文字用次级色 */
+.empty-state-text {
+    opacity: 1 !important;
+    color: var(--skin-text-soft) !important;
+}
+
+.group-action-btn {
+    color: var(--skin-text-muted) !important;
+}
+
+/* 27.4 呼吸感：栏间距 10 → 12 */
+@media (min-width: 769px) {
+    .main-container {
+        gap: 12px;
+        padding: 0 12px 12px;
+    }
+}
+
+/* 27.5 工作区分隔线：亮暗两套都用中性发丝线 */
+.content-area > .email-list-panel {
+    border-right: 1px solid var(--ui-hairline) !important;
+}
+
+:root[data-theme="dark"] .content-area > .email-list-panel {
+    border-right-color: var(--ui-hairline) !important;
+}
+
+/* 27.6 暗色下的发布说明与链接可读性 */
+:root[data-theme="dark"] .release-notice-version {
+    color: var(--skin-text) !important;
+}
+
+:root[data-theme="dark"] .release-notice-hint {
+    color: var(--skin-text-soft) !important;
+}
+
+:root[data-theme="dark"] .release-notice-badge {
+    color: var(--skin-text-muted) !important;
+    background: var(--glass-card) !important;
+    border-color: var(--glass-line) !important;
+}
+
+.modal-content a,
+.settings-section a,
+.release-notice-card a {
+    color: var(--glass-accent);
+    text-decoration-color: var(--glass-accent-line);
+}
+
+/* 27.7 选中态统一：只用底色与左侧强调线，不再叠加描边 */
+.account-item.active,
+.group-item.active {
+    border-color: transparent !important;
+    box-shadow: inset 2px 0 0 var(--glass-accent) !important;
+}
+
+/* 27.8 列表内已选中的排序/渠道胶囊保持扁平 */
+.sort-btn.active,
+.provider-filter-btn.active,
+.tag-filter-trigger.active {
+    box-shadow: none !important;
+}
+
+/* ================================================================== */
+/* 28. 去卡片化：以底色差分层，阅读区不再套盒                            */
+/* ================================================================== */
+
+/* 28.1 面板与顶栏：去掉 1px 描边，改用极轻投影 */
+.group-panel,
+.account-panel,
+.content-area {
+    border-color: transparent !important;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05) !important;
+}
+
+.navbar {
+    border-color: transparent !important;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05) !important;
+}
+
+:root[data-theme="dark"] .group-panel,
+:root[data-theme="dark"] .account-panel,
+:root[data-theme="dark"] .content-area,
+:root[data-theme="dark"] .navbar {
+    border-color: transparent !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* 28.2 阅读区：正文直接落在面板上，去掉「卡片套卡片」 */
+.email-detail-body {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 4px 32px 40px !important;
+}
+
+.email-detail-header {
+    border-bottom: 1px solid var(--ui-hairline) !important;
+}
+
+.email-detail-body .email-body-text {
+    color: var(--skin-text) !important;
+}
+
+/* 28.3 列表末行不留多余空隙 */
+.email-list .email-item:last-child {
+    margin-bottom: 0 !important;
+}
+
+/* 28.4 当前分组色点与标题语义重复，隐藏 */
+#currentGroupColor,
+.account-panel-title .group-color {
+    display: none !important;
+}
+
+/* ================================================================== */
+/* 29. 选中态统一：一套灰阶语言                                          */
+/* ================================================================== */
+
+/* 29.1 排序与渠道胶囊：默认无底无框，选中仅换底色 */
+.sort-btn,
+.provider-filter-btn {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--skin-text-soft) !important;
+}
+
+.sort-btn:hover,
+.provider-filter-btn:hover {
+    background: var(--glass-card-hover) !important;
+    color: var(--skin-text) !important;
+}
+
+.sort-btn.active,
+.provider-filter-btn.active {
+    background: var(--glass-card-active) !important;
+    border-color: transparent !important;
+    color: var(--skin-text) !important;
+}
+
+/* 29.2 空状态在可用高度内垂直居中，避免「内容全挤在上半屏」 */
+.account-list:has(> .empty-state),
+.email-list:has(> .empty-state) {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.email-detail-panel > .empty-state {
+    flex: 1 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+/* 29.3 列表行内元素间距收紧，减少右侧噪点 */
+.email-item .email-top-row {
+    gap: 8px;
+}
+
+.email-item .email-date {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ================================================================== */
+/* 30. 空状态：不画底板，只保留图标与文案                                */
+/* ================================================================== */
+
+.empty-state {
+    margin: 0 !important;
+    padding: 24px 18px !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.empty-state-icon {
+    opacity: 0.34 !important;
+}
+
+:root[data-theme="dark"] .empty-state-icon {
+    opacity: 0.42 !important;
+}
+
+.empty-state-refresh-btn {
+    background: transparent !important;
+    border: 1px solid var(--glass-line-strong) !important;
+    color: var(--skin-text-muted) !important;
+    box-shadow: none !important;
+}
+
+.empty-state-refresh-btn:hover {
+    background: var(--glass-card-hover) !important;
+    color: var(--skin-text) !important;
+}
+
+/* ================================================================== */
+/* 31. 字号与图标整体收小：正文 12~13，控件 26~30，图标 14~15           */
+/* ================================================================== */
+
+:root {
+    --ui-font-xs: 10.5px;
+    --ui-font-sm: 11.5px;
+    --ui-font-base: 12.5px;
+    --ui-font-md: 13.5px;
+    --ui-font-lg: 16px;
+    --ui-control-h: 30px;
+    --ui-control-h-sm: 26px;
+    --ui-control-h-xs: 22px;
+}
+
+/* 31.1 顶栏：标题与版本号回到正文尺度，栏高 60 → 56 */
+@media (min-width: 769px) {
+    .navbar {
+        height: 56px;
+        padding: 0 16px;
+        border-radius: 16px;
+    }
+
+    .main-container {
+        margin-top: 80px;
+        height: calc(100vh - 92px);
+    }
+}
+
+.navbar-brand-title {
+    font-size: 14.5px !important;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+}
+
+.navbar-brand-logo,
+.navbar-brand > svg {
+    width: 22px !important;
+    height: 22px !important;
+}
+
+.app-version {
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+    padding: 1px 7px !important;
+    gap: 4px;
+}
+
+.app-version svg {
+    width: 10px !important;
+    height: 10px !important;
+}
+
+.navbar-btn {
+    font-size: 12.5px !important;
+}
+
+.navbar-icon-btn {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 8px !important;
+}
+
+.navbar-icon-btn svg {
+    width: 14px !important;
+    height: 14px !important;
+}
+
+/* 31.2 面板头与分组栏 */
+.panel-title {
+    font-size: 11.5px !important;
+    letter-spacing: 0.04em;
+}
+
+.panel-action-btn {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 7px !important;
+}
+
+.panel-action-btn svg,
+.refresh-btn svg,
+.account-menu-trigger svg,
+.group-action-btn svg {
+    width: 14px !important;
+    height: 14px !important;
+}
+
+.refresh-btn {
+    width: 26px !important;
+    height: 26px !important;
+}
+
+.group-item {
+    font-size: 12.5px !important;
+    min-height: 30px !important;
+    padding: 6px 8px !important;
+}
+
+.group-name {
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+}
+
+.group-count {
+    font-size: 10px !important;
+    min-height: 18px !important;
+    padding: 1px 6px !important;
+}
+
+.group-color {
+    width: 7px !important;
+    height: 7px !important;
+}
+
+.group-action-btn {
+    font-size: 12.5px !important;
+}
+
+/* 31.3 邮箱栏工具栏与账号行 */
+.account-panel-header {
+    min-height: 48px !important;
+    padding: 0 12px !important;
+}
+
+.account-toolbar {
+    padding: 8px 12px !important;
+    gap: 6px !important;
+}
+
+.search-input,
+.account-toolbar textarea.search-input {
+    height: 30px !important;
+    min-height: 30px !important;
+    max-height: 30px !important;
+    padding: 5px 9px !important;
+    font-size: 12px !important;
+    line-height: 20px !important;
+    border-radius: 7px !important;
+}
+
+.sort-btn,
+.provider-filter-btn,
+.tag-filter-trigger,
+.account-page-size-select,
+.toolbar-chip {
+    height: 26px !important;
+    min-height: 26px !important;
+    font-size: 11px !important;
+    border-radius: 7px !important;
+    padding: 0 8px !important;
+}
+
+.toolbar-label {
+    font-size: 11px !important;
+}
+
+.account-item {
+    padding: 8px 10px !important;
+    border-radius: 10px !important;
+}
+
+.account-email {
+    font-size: 12.5px !important;
+}
+
+.account-meta-row {
+    font-size: 11px !important;
+    gap: 4px !important;
+}
+
+.account-status-pill {
+    font-size: 10px !important;
+    min-height: 18px !important;
+    padding: 1px 6px !important;
+}
+
+.account-menu-trigger {
+    width: 24px !important;
+    height: 24px !important;
+}
+
+/* 31.4 邮件列表 */
+.email-list-header {
+    padding: 10px 14px 8px !important;
+}
+
+.email-list-header h2 {
+    font-size: 13px !important;
+}
+
+.email-list-subtitle {
+    font-size: 11px !important;
+}
+
+.email-list .email-item {
+    padding: 9px 10px !important;
+    margin-bottom: 1px !important;
+}
+
+.email-from {
+    font-size: 12px !important;
+}
+
+.email-subject {
+    font-size: 12.5px !important;
+    line-height: 1.38 !important;
+}
+
+.email-preview {
+    font-size: 11.5px !important;
+    line-height: 1.45 !important;
+}
+
+.email-time,
+.email-date {
+    font-size: 10.5px !important;
+}
+
+.email-recipient {
+    font-size: 10.5px !important;
+}
+
+.email-unread-dot {
+    width: 6px !important;
+    height: 6px !important;
+}
+
+.email-attachment-indicator {
+    font-size: 10px !important;
+    padding: 0 5px !important;
+}
+
+/* 31.5 阅读区 */
+.email-detail-toolbar {
+    min-height: 44px !important;
+    padding: 8px 16px !important;
+    font-size: 12px !important;
+}
+
+.email-detail-toolbar .btn,
+.email-detail-toolbar .btn-sm {
+    min-height: 26px !important;
+    font-size: 11.5px !important;
+}
+
+.email-detail-header {
+    padding: 18px 26px 12px !important;
+}
+
+.email-detail-subject {
+    font-size: 17px !important;
+    line-height: 1.4 !important;
+}
+
+.email-detail-meta {
+    font-size: 11.5px !important;
+    line-height: 1.65 !important;
+}
+
+.email-detail-body {
+    padding: 2px 26px 32px !important;
+}
+
+.email-body-text {
+    font-size: 13.5px !important;
+    line-height: 1.72 !important;
+}
+
+.email-attachments {
+    font-size: 11.5px !important;
+}
+
+/* 31.6 按钮与表单控件统一收小 */
+.btn {
+    min-height: 30px !important;
+    padding: 0 12px !important;
+    font-size: 12.5px !important;
+    border-radius: 8px !important;
+}
+
+.btn-sm {
+    min-height: 26px !important;
+    padding: 0 9px !important;
+    font-size: 11.5px !important;
+    border-radius: 7px !important;
+}
+
+.btn svg {
+    width: 14px !important;
+    height: 14px !important;
+}
+
+.btn-sm svg {
+    width: 13px !important;
+    height: 13px !important;
+}
+
+.modal-close {
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    min-height: 26px !important;
+    font-size: 17px !important;
+    border-radius: 8px !important;
+}
+
+.modal-title {
+    font-size: 15px !important;
+}
+
+.form-label {
+    font-size: 12px !important;
+    margin-bottom: 5px !important;
+}
+
+.form-input,
+.form-select,
+.form-textarea,
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+    font-size: 12.5px !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select {
+    height: 30px !important;
+    padding: 0 9px !important;
+    border-radius: 7px !important;
+}
+
+.form-hint,
+.settings-note {
+    font-size: 11.5px !important;
+    line-height: 1.6 !important;
+}
+
+.empty-state-text {
+    font-size: 12px !important;
+}
+
+.empty-state-refresh-btn {
+    min-height: 28px !important;
+    font-size: 11.5px !important;
+    padding: 0 12px !important;
+}
+
+/* 31.7 设置弹窗 */
+.settings-section h4,
+.settings-section-title {
+    font-size: 13.5px !important;
+}
+
+.settings-section-kicker {
+    font-size: 10.5px !important;
+    padding: 3px 8px !important;
+}
+
+.settings-sidebar-link {
+    padding: 8px 10px !important;
+    border-radius: 9px !important;
+}
+
+.settings-sidebar-list strong {
+    font-size: 12px !important;
+}
+
+.settings-sidebar-list span {
+    font-size: 11px !important;
+}
+
+.settings-sidebar-list {
+    gap: 6px !important;
+    margin-top: 10px !important;
+}
+
+.settings-choice-card__title {
+    font-size: 12.5px !important;
+}
+
+.settings-choice-card__meta {
+    font-size: 11px !important;
+    line-height: 1.55 !important;
+}
+
+.settings-subpanel {
+    padding: 14px !important;
+}
+
+/* 31.8 弹层与提示 */
+.modal-header .modal-title,
+.toast {
+    font-size: 12px !important;
+}
+
+.modal-body {
+    font-size: 12.5px !important;
+}
+
+.modal-body .form-group {
+    margin-bottom: 12px !important;
+}
+
+.account-menu-panel,
+.navbar-dropdown-menu {
+    font-size: 12px !important;
+}
+
+.dropdown-item,
+.navbar-dropdown-item {
+    font-size: 12px !important;
+    min-height: 30px !important;
+    padding: 6px 10px !important;
+}
+
+/* 31.9 移动端同步收小 */
+@media (max-width: 768px) {
+    .navbar {
+        height: 52px !important;
+    }
+
+    .main-container {
+        height: calc(100dvh - 52px) !important;
+    }
+
+    .navbar-brand-title {
+        font-size: 14px !important;
+    }
+
+    .mobile-quickbar {
+        min-height: 46px !important;
+    }
+
+    .mobile-quickbar-btn {
+        font-size: 11px !important;
+    }
+
+    .email-detail-subject {
+        font-size: 15.5px !important;
+    }
+
+    .email-body-text {
+        font-size: 13px !important;
+    }
+}
+
+/* ================================================================== */
+/* 32. 标题与单位文字收口                                              */
+/* ================================================================== */
+
+.modal-header h3,
+.modal-title,
+.settings-modal-content h3 {
+    font-size: 15px !important;
+    line-height: 1.4 !important;
+}
+
+.modal-close {
+    font-size: 15px !important;
+}
+
+.input-inline > span,
+.input-inline .input-unit,
+.input-inline .unit {
+    font-size: 12px !important;
+}
+
+.app-version-popover__value {
+    font-size: 16px !important;
+}
+
+.app-version-popover__eyebrow,
+.app-version-popover__meta,
+.app-version-popover__hint,
+.app-version-link,
+.app-version-status {
+    font-size: 11.5px !important;
+}
+
+.settings-panel h4,
+.settings-panel-grid h4 {
+    font-size: 13px !important;
+}
+
+.form-group > label,
+.form-group .form-label {
+    font-size: 12px !important;
+}
+
+/* 邮件详情内的按钮与标签 */
+.email-detail-header .btn,
+.email-attachments .btn {
+    min-height: 26px !important;
+    font-size: 11.5px !important;
+}
+
+.email-attachments strong,
+.email-attachments span {
+    font-size: 11.5px !important;
+}
+
+/* ================================================================== */
+/* 33. 列表行密度收紧（配合更小的字号）                                 */
+/* ================================================================== */
+
+.email-list .email-item {
+    padding: 8px 10px !important;
+}
+
+.email-body {
+    gap: 5px !important;
+}
+
+.email-top-row {
+    gap: 6px !important;
+}
+
+.email-top-main {
+    gap: 6px !important;
+}
+
+.email-sender-block {
+    gap: 2px !important;
+}
+
+.email-from {
+    line-height: 1.35 !important;
+}
+
+.email-recipient {
+    line-height: 1.3 !important;
+}
+
+.email-subject {
+    line-height: 1.35 !important;
+}
+
+.email-preview {
+    line-height: 1.4 !important;
+    margin-top: 1px !important;
+}
+
+.email-date {
+    line-height: 1.3 !important;
+}
+
+.account-item {
+    padding: 7px 10px !important;
+}
+
+.account-item .account-meta-row {
+    line-height: 1.35 !important;
+}
+
+.account-item .account-email {
+    line-height: 1.35 !important;
+}
+
+.group-item {
+    line-height: 1.35 !important;
+}
+

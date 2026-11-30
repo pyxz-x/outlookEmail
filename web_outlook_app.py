@@ -49,6 +49,33 @@ def _load_segmented_app():
         code = compile(segment_path.read_text(encoding="utf-8"), str(segment_path), "exec")
         exec(code, globals())
 
+def _load_local_env_files() -> None:
+    """源码运行时加载项目根目录的 .env / .env.local（仅补缺，不覆盖已有环境变量）。"""
+    root = Path(__file__).resolve().parent
+    for name in (".env", ".env.local"):
+        path = root / name
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for raw_line in text.splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, value = line.partition("=")
+            key = key.strip()
+            if not key or key in os.environ:
+                continue
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                value = value[1:-1]
+            os.environ[key] = value
+
+
+_load_local_env_files()
+
 _load_segmented_app()
 
 

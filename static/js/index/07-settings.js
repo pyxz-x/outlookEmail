@@ -6,7 +6,6 @@
         let lastLoadedWebdavBackupSettings = null;
         let cloudflareSettingsChannels = [];
         let lastNormalMailRetentionStatus = null;
-        let lastLoadedSkinSettings = null;
         let normalMailRetentionStatusPollTimer = null;
         let normalMailRetentionStatusPollDelayMs = 0;
         const NORMAL_MAIL_RETENTION_STATUS_INITIAL_POLL_MS = 2000;
@@ -17,6 +16,29 @@
 
         function parseSettingsBoolean(value) {
             return String(value).toLowerCase() === 'true';
+        }
+
+        // 可选控件写入工具：部分设置项（如临时邮箱 / Cloudflare / DuckMail）的界面
+        // 已从设置弹窗中移除，但设置读写逻辑仍会经过它们，这里统一做存在性判断，
+        // 避免 null 引用导致整块设置加载/保存失败。
+        function setSettingInputValue(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.value = value;
+        }
+
+        function setSettingChecked(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.checked = value;
+        }
+
+        function setSettingText(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = value;
+        }
+
+        function readSettingInputValue(id) {
+            const el = document.getElementById(id);
+            return el ? el.value.trim() : null;
         }
 
         function syncForwardExecutionModeUI() {
@@ -282,7 +304,7 @@
             scrollSettingsSection('settingsGeneralSection');
             populateTimeZoneOptions(getAppTimeZone());
             await loadSettings();
-            await loadSkinSettings();
+            await syncActiveSkinStylesheet();
             scheduleSettingsSidebarSync();
         }
 
@@ -300,244 +322,23 @@
             }
         }
 
-        function setSkinSettingsStatus(message, type = '') {
-            const statusEl = document.getElementById('settingsSkinStatus');
-            if (!statusEl) return;
-            statusEl.textContent = message || '';
-            statusEl.style.display = message ? 'block' : 'none';
-            statusEl.dataset.type = type || '';
-        }
-
-        function refreshActiveSkinStylesheet(assetHash) {
+        // 皮肤设置界面已下线（内置仅保留“高级毛玻璃”，不再提供切换/上传入口）。
+        // 打开设置面板时静默同步一次当前皮肤的样式表版本，保证服务端更换皮肤后即时生效。
+        async function syncActiveSkinStylesheet() {
             const link = document.getElementById('activeSkinStylesheet');
             if (!link) return;
-            const version = encodeURIComponent(assetHash || String(Date.now()));
-            link.href = `/assets/active-skin.css?v=${version}`;
-        }
-
-        function formatSkinSourceLabel(sourceType) {
-            if (sourceType === 'builtin') return '内置';
-            if (sourceType === 'upload') return '上传';
-            if (sourceType === 'git') return 'Git';
-            return sourceType || '未知';
-        }
-
-        function renderSkinList(payload = {}) {
-            lastLoadedSkinSettings = payload || {};
-            const listEl = document.getElementById('settingsSkinList');
-            const summaryEl = document.getElementById('settingsSkinActiveSummary');
-            if (!listEl || !summaryEl) return;
-
-            const activeSkin = payload.active_skin || {};
-            const activeName = activeSkin.name || activeSkin.id || 'classic';
-            summaryEl.textContent = `${activeName}（${activeSkin.id || 'classic'}）`;
-
-            const skins = Array.isArray(payload.skins) ? payload.skins : [];
-            if (!skins.length) {
-                listEl.innerHTML = '<div class="settings-note">没有可用皮肤。</div>';
-                return;
-            }
-
-            listEl.innerHTML = skins.map(skin => {
-                const skinId = String(skin.id || '').trim();
-                const isActive = !!skin.active;
-                const isInvalid = skin.status && skin.status !== 'ok';
-                const sourceType = String(skin.source_type || '');
-                const escapedId = escapeHtml(skinId);
-                const name = escapeHtml(skin.name || skinId);
-                const version = escapeHtml(skin.version || '-');
-                const sourceLabel = escapeHtml(formatSkinSourceLabel(sourceType));
-                const description = escapeHtml(skin.description || '');
-                const error = escapeHtml(skin.last_error || '');
-                const gitMeta = sourceType === 'git' && skin.git_url
-                    ? `<span>${escapeHtml(skin.git_url)}${skin.git_ref ? ` @ ${escapeHtml(skin.git_ref)}` : ''}</span>`
-                    : '';
-                const activePill = isActive ? '<span class="skin-pill skin-pill--active">当前</span>' : '';
-                const invalidPill = isInvalid ? '<span class="skin-pill skin-pill--invalid">不可用</span>' : '';
-                const activateButton = isActive || isInvalid
-                    ? ''
-                    : `<button class="btn btn-sm btn-secondary" type="button" onclick="activateSkin('${skinId}')">启用</button>`;
-                const updateButton = sourceType === 'git'
-                    ? `<button class="btn btn-sm btn-secondary" type="button" onclick="updateGitSkin('${skinId}')">更新</button>`
-                    : '';
-                const deleteButton = !skin.builtin && !isActive
-                    ? `<button class="btn btn-sm btn-danger" type="button" onclick="deleteSkin('${skinId}')">删除</button>`
-                    : '';
-
-                return `
-                    <article class="skin-card ${isActive ? 'is-active' : ''} ${isInvalid ? 'is-invalid' : ''}">
-                        <div>
-                            <div class="skin-card__title">
-                                <span>${name}</span>
-                                ${activePill}
-                                ${invalidPill}
-                            </div>
-                            <div class="skin-card__meta">
-                                <span>ID：${escapedId}</span>
-                                <span>版本：${version}</span>
-                                <span>来源：${sourceLabel}</span>
-                                ${description ? `<span>${description}</span>` : ''}
-                                ${gitMeta}
-                            </div>
-                            ${error ? `<div class="skin-card__error">${error}</div>` : ''}
-                        </div>
-                        <div class="skin-card__actions">
-                            ${activateButton}
-                            ${updateButton}
-                            ${deleteButton}
-                        </div>
-                    </article>
-                `;
-            }).join('');
-        }
-
-        async function loadSkinSettings() {
-            const listEl = document.getElementById('settingsSkinList');
-            if (listEl) {
-                listEl.innerHTML = '<div class="settings-note">正在加载皮肤列表...</div>';
-            }
             try {
                 const response = await fetch('/api/skins', { cache: 'no-store' });
+                if (!response.ok) return;
                 const data = await response.json();
-                if (!response.ok || !data.success) {
-                    throw new Error(data.error || '加载皮肤列表失败');
+                const assetHash = data && data.asset_hash ? String(data.asset_hash) : '';
+                if (!assetHash) return;
+                const expectedHref = `/assets/active-skin.css?v=${encodeURIComponent(assetHash)}`;
+                if (link.getAttribute('href') !== expectedHref) {
+                    link.href = expectedHref;
                 }
-                renderSkinList(data);
-                setSkinSettingsStatus('');
-                return data;
             } catch (error) {
-                setSkinSettingsStatus(error.message || '加载皮肤列表失败', 'error');
-                if (listEl) {
-                    listEl.innerHTML = '<div class="settings-note">皮肤列表加载失败。</div>';
-                }
-                return null;
-            }
-        }
-
-        async function activateSkin(skinId) {
-            const normalizedId = String(skinId || '').trim();
-            if (!normalizedId) {
-                showToast('皮肤 ID 无效', 'error');
-                return;
-            }
-            try {
-                const response = await fetch(`/api/skins/${encodeURIComponent(normalizedId)}/activate`, {
-                    method: 'POST'
-                });
-                const data = await response.json();
-                if (!response.ok || !data.success) {
-                    throw new Error(data.error || '启用皮肤失败');
-                }
-                refreshActiveSkinStylesheet(data.asset_hash);
-                showToast('皮肤已启用', 'success');
-                await loadSkinSettings();
-            } catch (error) {
-                showToast(error.message || '启用皮肤失败', 'error');
-                setSkinSettingsStatus(error.message || '启用皮肤失败', 'error');
-            }
-        }
-
-        async function uploadSkinPackage() {
-            const input = document.getElementById('settingsSkinUploadFile');
-            const file = input?.files?.[0];
-            if (!file) {
-                showToast('请选择 zip 皮肤包', 'error');
-                return;
-            }
-            const formData = new FormData();
-            formData.append('skin', file);
-            setSkinSettingsStatus('正在安装上传皮肤...', 'pending');
-            try {
-                const response = await fetch('/api/skins/upload', {
-                    method: 'POST',
-                    body: formData
-                });
-                const data = await response.json();
-                if (!response.ok || !data.success) {
-                    throw new Error(data.error || '安装上传皮肤失败');
-                }
-                if (input) input.value = '';
-                showToast('皮肤已安装', 'success');
-                setSkinSettingsStatus('');
-                await loadSkinSettings();
-            } catch (error) {
-                showToast(error.message || '安装上传皮肤失败', 'error');
-                setSkinSettingsStatus(error.message || '安装上传皮肤失败', 'error');
-            }
-        }
-
-        async function installGitSkin() {
-            const gitUrl = document.getElementById('settingsSkinGitUrl')?.value.trim() || '';
-            const gitRef = document.getElementById('settingsSkinGitRef')?.value.trim() || '';
-            if (!gitUrl) {
-                showToast('请输入 Git 仓库地址', 'error');
-                return;
-            }
-            setSkinSettingsStatus('正在安装 Git 皮肤...', 'pending');
-            try {
-                const response = await fetch('/api/skins/git/install', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ git_url: gitUrl, git_ref: gitRef })
-                });
-                const data = await response.json();
-                if (!response.ok || !data.success) {
-                    throw new Error(data.error || '安装 Git 皮肤失败');
-                }
-                showToast('Git 皮肤已安装', 'success');
-                setSkinSettingsStatus('');
-                await loadSkinSettings();
-            } catch (error) {
-                showToast(error.message || '安装 Git 皮肤失败', 'error');
-                setSkinSettingsStatus(error.message || '安装 Git 皮肤失败', 'error');
-            }
-        }
-
-        async function updateGitSkin(skinId) {
-            const normalizedId = String(skinId || '').trim();
-            if (!normalizedId) return;
-            setSkinSettingsStatus('正在更新 Git 皮肤...', 'pending');
-            try {
-                const response = await fetch(`/api/skins/${encodeURIComponent(normalizedId)}/git/update`, {
-                    method: 'POST'
-                });
-                const data = await response.json();
-                if (!response.ok || !data.success) {
-                    throw new Error(data.error || '更新 Git 皮肤失败');
-                }
-                if (lastLoadedSkinSettings?.active_skin_id === normalizedId) {
-                    refreshActiveSkinStylesheet(data.skin?.asset_hash);
-                }
-                showToast('Git 皮肤已更新', 'success');
-                setSkinSettingsStatus('');
-                await loadSkinSettings();
-            } catch (error) {
-                showToast(error.message || '更新 Git 皮肤失败', 'error');
-                setSkinSettingsStatus(error.message || '更新 Git 皮肤失败', 'error');
-            }
-        }
-
-        async function deleteSkin(skinId) {
-            const normalizedId = String(skinId || '').trim();
-            if (!normalizedId) return;
-            const confirmed = await showConfirmModal(
-                '确定要删除这个自定义皮肤吗？',
-                { title: '删除皮肤', confirmText: '确认删除' }
-            );
-            if (!confirmed) return;
-            try {
-                const response = await fetch(`/api/skins/${encodeURIComponent(normalizedId)}`, {
-                    method: 'DELETE'
-                });
-                const data = await response.json();
-                if (!response.ok || !data.success) {
-                    throw new Error(data.error || '删除皮肤失败');
-                }
-                showToast('皮肤已删除', 'success');
-                await loadSkinSettings();
-            } catch (error) {
-                showToast(error.message || '删除皮肤失败', 'error');
-                setSkinSettingsStatus(error.message || '删除皮肤失败', 'error');
+                // 皮肤同步属于可选优化，失败时不影响设置面板其它功能。
             }
         }
 
@@ -1582,7 +1383,9 @@
         function editCloudflareChannel(channelId) {
             const channel = cloudflareSettingsChannels.find(item => Number(item.id) === Number(channelId));
             if (!channel) return;
-            document.getElementById('settingsCloudflareChannelId').value = String(channel.id);
+            const idInput = document.getElementById('settingsCloudflareChannelId');
+            if (!idInput) return;
+            idInput.value = String(channel.id);
             document.getElementById('settingsCloudflareChannelName').value = channel.name || '';
             document.getElementById('settingsCloudflareWorkerDomain').value = channel.worker_domain || '';
             document.getElementById('settingsCloudflareEmailDomains').value = (channel.email_domains || []).join(', ');
@@ -1794,21 +1597,26 @@
                     const appTimeZone = data.settings.app_timezone || getAppTimeZone();
                     setAppTimeZone(appTimeZone);
                     populateTimeZoneOptions(appTimeZone);
-                    document.getElementById('settingsApiKey').value = data.settings.gptmail_api_key || '';
-                    document.getElementById('settingsExternalApiKey').value = data.settings.external_api_key || '';
-                    document.getElementById('settingsExternalApiKeyPermission').value =
-                        data.settings.external_api_key_permission === 'readwrite' ? 'readwrite' : 'readonly';
-                    document.getElementById('settingsDuckmailBaseUrl').value = data.settings.duckmail_base_url || '';
-                    document.getElementById('settingsDuckmailApiKey').value = data.settings.duckmail_api_key || '';
-                    document.getElementById('settingsCloudflareAiEnabled').checked = String(data.settings.cloudflare_ai_username_enabled) === 'true';
-                    document.getElementById('settingsCloudflareAiApiUrl').value = data.settings.cloudflare_ai_username_api_url || '';
-                    document.getElementById('settingsCloudflareAiModel').value = data.settings.cloudflare_ai_username_model || '';
-                    document.getElementById('settingsCloudflareAiApiKey').value = '';
-                    document.getElementById('settingsCloudflareAiApiKey').placeholder = data.settings.cloudflare_ai_username_api_key_configured ? '已保存，留空不修改' : '输入 AI API Key';
-                    document.getElementById('settingsCloudflareAiApiKeyHint').textContent = data.settings.cloudflare_ai_username_api_key_configured ? '已配置' : '未配置';
-                    document.getElementById('settingsCloudflareAiClearApiKey').checked = false;
-                    document.getElementById('settingsCloudflareAiPrompt').value = data.settings.cloudflare_ai_username_prompt || '';
-                    document.getElementById('settingsCloudflareAiTestResult').textContent = '未测试';
+                    setSettingInputValue('settingsApiKey', data.settings.gptmail_api_key || '');
+                    setSettingInputValue('settingsExternalApiKey', data.settings.external_api_key || '');
+                    setSettingInputValue(
+                        'settingsExternalApiKeyPermission',
+                        data.settings.external_api_key_permission === 'readwrite' ? 'readwrite' : 'readonly'
+                    );
+                    setSettingInputValue('settingsDuckmailBaseUrl', data.settings.duckmail_base_url || '');
+                    setSettingInputValue('settingsDuckmailApiKey', data.settings.duckmail_api_key || '');
+                    setSettingChecked('settingsCloudflareAiEnabled', String(data.settings.cloudflare_ai_username_enabled) === 'true');
+                    setSettingInputValue('settingsCloudflareAiApiUrl', data.settings.cloudflare_ai_username_api_url || '');
+                    setSettingInputValue('settingsCloudflareAiModel', data.settings.cloudflare_ai_username_model || '');
+                    setSettingInputValue('settingsCloudflareAiApiKey', '');
+                    const cloudflareAiApiKeyInput = document.getElementById('settingsCloudflareAiApiKey');
+                    if (cloudflareAiApiKeyInput) {
+                        cloudflareAiApiKeyInput.placeholder = data.settings.cloudflare_ai_username_api_key_configured ? '已保存，留空不修改' : '输入 AI API Key';
+                    }
+                    setSettingText('settingsCloudflareAiApiKeyHint', data.settings.cloudflare_ai_username_api_key_configured ? '已配置' : '未配置');
+                    setSettingChecked('settingsCloudflareAiClearApiKey', false);
+                    setSettingInputValue('settingsCloudflareAiPrompt', data.settings.cloudflare_ai_username_prompt || '');
+                    setSettingText('settingsCloudflareAiTestResult', '未测试');
                     document.getElementById('settingsAppTimezone').value = appTimeZone;
                     document.getElementById('settingsPassword').value = '';
                     const currentPasswordInput = document.getElementById('settingsCurrentPassword');
@@ -1882,7 +1690,7 @@
             ensureForwardingSettingsUI();
             const password = document.getElementById('settingsPassword').value;
             const currentPassword = document.getElementById('settingsCurrentPassword')?.value || '';
-            const apiKey = document.getElementById('settingsApiKey').value.trim();
+            const apiKey = readSettingInputValue('settingsApiKey');
             const externalApiKey = document.getElementById('settingsExternalApiKey').value.trim();
             const refreshDays = document.getElementById('refreshIntervalDays').value;
             const refreshDelay = document.getElementById('refreshDelaySeconds').value;
@@ -1913,21 +1721,31 @@
                 settings.current_login_password = currentPassword;
             }
 
-            settings.gptmail_api_key = apiKey;
+            if (apiKey !== null) {
+                settings.gptmail_api_key = apiKey;
+            }
             settings.external_api_key = externalApiKey;
             settings.external_api_key_permission = document.getElementById('settingsExternalApiKeyPermission')?.value || 'readonly';
-            settings.duckmail_base_url = document.getElementById('settingsDuckmailBaseUrl').value.trim();
-            settings.duckmail_api_key = document.getElementById('settingsDuckmailApiKey').value.trim();
-            settings.cloudflare_ai_username_enabled = !!document.getElementById('settingsCloudflareAiEnabled')?.checked;
-            settings.cloudflare_ai_username_api_url = document.getElementById('settingsCloudflareAiApiUrl')?.value.trim() || '';
-            settings.cloudflare_ai_username_model = document.getElementById('settingsCloudflareAiModel')?.value.trim() || '';
-            settings.cloudflare_ai_username_prompt = document.getElementById('settingsCloudflareAiPrompt')?.value.trim() || '';
-            const cloudflareAiApiKey = document.getElementById('settingsCloudflareAiApiKey')?.value.trim() || '';
-            if (cloudflareAiApiKey) {
-                settings.cloudflare_ai_username_api_key = cloudflareAiApiKey;
+            const duckmailBaseUrl = readSettingInputValue('settingsDuckmailBaseUrl');
+            if (duckmailBaseUrl !== null) {
+                settings.duckmail_base_url = duckmailBaseUrl;
             }
-            if (document.getElementById('settingsCloudflareAiClearApiKey')?.checked) {
-                settings.cloudflare_ai_username_clear_api_key = true;
+            const duckmailApiKey = readSettingInputValue('settingsDuckmailApiKey');
+            if (duckmailApiKey !== null) {
+                settings.duckmail_api_key = duckmailApiKey;
+            }
+            if (document.getElementById('settingsCloudflareAiEnabled')) {
+                settings.cloudflare_ai_username_enabled = !!document.getElementById('settingsCloudflareAiEnabled')?.checked;
+                settings.cloudflare_ai_username_api_url = document.getElementById('settingsCloudflareAiApiUrl')?.value.trim() || '';
+                settings.cloudflare_ai_username_model = document.getElementById('settingsCloudflareAiModel')?.value.trim() || '';
+                settings.cloudflare_ai_username_prompt = document.getElementById('settingsCloudflareAiPrompt')?.value.trim() || '';
+                const cloudflareAiApiKey = document.getElementById('settingsCloudflareAiApiKey')?.value.trim() || '';
+                if (cloudflareAiApiKey) {
+                    settings.cloudflare_ai_username_api_key = cloudflareAiApiKey;
+                }
+                if (document.getElementById('settingsCloudflareAiClearApiKey')?.checked) {
+                    settings.cloudflare_ai_username_clear_api_key = true;
+                }
             }
 
             const days = parseInt(refreshDays, 10);

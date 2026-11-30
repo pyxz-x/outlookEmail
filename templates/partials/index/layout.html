@@ -6,52 +6,6 @@
                 <polyline points="22,6 12,13 2,6"></polyline>
             </svg>
             <span class="navbar-brand-title">Outlook 邮件</span>
-            <div class="navbar-brand-meta">
-                <div class="app-version" id="appVersion">
-                    <button class="app-version-chip" id="appVersionChip" type="button" aria-expanded="false"
-                        aria-controls="appVersionPopover" onclick="return toggleVersionPopover()">
-                        <span class="app-version-chip__label">版本</span>
-                        <span class="app-version-chip__value" id="appVersionValue">v{{ app_version }}</span>
-                        <span class="app-version-chip__upgrade-badge" id="appVersionUpgradeBadge" hidden aria-hidden="true">
-                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M8 12.5V3.5"></path>
-                                <path d="M4.5 7L8 3.5 11.5 7"></path>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="app-version-popover" id="appVersionPopover" role="dialog" aria-label="版本信息"
-                        aria-hidden="true" hidden>
-                        <div class="app-version-popover__eyebrow">当前版本</div>
-                        <div class="app-version-popover__value" id="appVersionPopoverValue">v{{ app_version }}</div>
-                        <div class="app-version-popover__meta">
-                            <span class="app-version-status" id="appVersionStatus" data-state="checking">检查中</span>
-                            <span class="app-version-popover__hint" id="appVersionHint">正在检查仓库版本...</span>
-                        </div>
-                        <div class="app-version-popover__actions">
-                            <button class="app-version-link" id="copyAppVersionBtn" type="button"
-                                onclick="copyAppVersion()">复制版本号</button>
-                            <a href="{{ changelog_url }}" target="_blank" rel="noreferrer" class="app-version-link"
-                                id="appVersionActionLink" data-default-label="查看更新日志">
-                                查看更新日志
-                            </a>
-                            <button class="app-version-link app-version-link--primary" id="appVersionWindowsUpdateBtn"
-                                type="button" onclick="startWindowsUpdate()" hidden>
-                                立即升级
-                            </button>
-                            <button class="app-version-link app-version-link--primary" id="appVersionDockerUpdateBtn"
-                                type="button" data-default-label="Docker 更新" data-unavailable-label="不可在线更新"
-                                onclick="startDockerUpdate()" hidden>
-                                Docker 更新
-                            </button>
-                        </div>
-                        <div class="app-version-popover__hint">
-                            Windows 桌面版与启用后的 Docker 部署支持在线更新，其他部署方式请参考
-                            <a href="https://github.com/assast/outlookEmail#readme" target="_blank" rel="noreferrer">README</a>。
-                        </div>
-                    </div>
-                </div>
-
-            </div>
         </div>
         <div class="navbar-center">
             <div class="current-account" id="currentAccount" onclick="copyCurrentEmail()" title="点击复制邮箱地址">
@@ -69,7 +23,6 @@
                 操作
             </button>
             <div class="navbar-actions-menu" id="navbarActionsMenu">
-                <button class="navbar-btn" type="button" onclick="showICloudManagement()">iCloud 管理</button>
                 <!-- Mobile only buttons -->
                 <button class="navbar-btn mobile-only-btn" id="refreshTokensBtn" type="button" onclick="showRefreshModal()">Token刷新管理</button>
                 <button class="navbar-btn mobile-only-btn" id="emailShareManagementBtn" type="button" onclick="showEmailShareManagementModal()">分享管理</button>
@@ -133,12 +86,6 @@
                         <button class="dropdown-item" type="button" onclick="showRefreshStrategyManagement()">Token 刷新策略</button>
                     </div>
                 </div>
-                
-                <a class="navbar-icon-btn desktop-only-btn" href="https://github.com/assast/outlookEmail" target="_blank" rel="noreferrer noopener" title="前往 GitHub" style="display: inline-flex; align-items: center; justify-content: center; text-decoration: none;">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                    </svg>
-                </a>
             </div>
         </div>
     </nav>
@@ -278,28 +225,6 @@
                             <option value="all">所有分组</option>
                             <option value="group" selected>当前分组</option>
                         </select>
-                    </div>
-                </div>
-                <!-- 临时邮箱渠道筛选 -->
-                <div id="tempEmailProviderFilter" class="toolbar-row" style="display: none;">
-                    <span class="toolbar-label">渠道</span>
-                    <div class="toolbar-chip-group">
-                        <button class="provider-filter-btn" data-provider="all"
-                            onclick="filterTempEmailByProvider('all')">
-                            全部
-                        </button>
-                        <button class="provider-filter-btn" data-provider="gptmail"
-                            onclick="filterTempEmailByProvider('gptmail')">
-                            GPTMail
-                        </button>
-                        <button class="provider-filter-btn" data-provider="duckmail"
-                            onclick="filterTempEmailByProvider('duckmail')">
-                            DuckMail
-                        </button>
-                        <button class="provider-filter-btn" data-provider="cloudflare"
-                            onclick="filterTempEmailByProvider('cloudflare')">
-                            Cloudflare
-                        </button>
                     </div>
                 </div>
                 <div class="sort-control toolbar-row">
