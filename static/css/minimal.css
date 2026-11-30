@@ -1937,22 +1937,15 @@ iframe.email-body-frame {
         border-radius: var(--ui-radius-xs);
     }
 
-    /* 标签行：不再换行堆高，改为单行横向滚动 */
+    /* 标签行：单行显示；不要用 overflow 裁剪，否则内部绝对定位的筛选面板会被裁掉 */
     .account-tag-filter-slot,
     #tagFilterContainer {
         display: flex;
         flex-wrap: nowrap;
         align-items: center;
         gap: 6px;
-        overflow-x: auto;
-        overflow-y: hidden;
-        scrollbar-width: none;
+        overflow: visible;
         padding-bottom: 0;
-    }
-
-    .account-tag-filter-slot::-webkit-scrollbar,
-    #tagFilterContainer::-webkit-scrollbar {
-        display: none;
     }
 
     .account-list-options-row {

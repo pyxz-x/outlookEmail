@@ -21,6 +21,16 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+### Added
+- 邮箱列表与账号列表工具栏新增常显的「全选」按钮，支持一键全选或取消全选当前列表。
+
+### Changed
+- 移除导航栏的版本标签，版本更新改为通过「版本更新」提示弹窗处理。
+
+### Fixed
+- 修复极简皮肤下分组列表的编辑／删除按钮覆盖在分组名称上的问题。
+- 修复极简皮肤下账号标签筛选的「全部标签」下拉面板被容器裁剪、无法正常展开的问题。
+
 ## [3.0.32] - 2026-11-17
 
 ### Added
