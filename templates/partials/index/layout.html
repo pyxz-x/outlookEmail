@@ -250,6 +250,9 @@
                         <!-- Tags checkboxes will be rendered here -->
                     </div>
                     <div id="accountPageSizeContainer" class="account-page-size-row">
+                        <button id="accountSelectAllQuickBtn" class="quick-select-all-btn" type="button"
+                            onclick="toggleSelectAllAccounts()" title="全选/取消全选当前列表里的账号"
+                            aria-pressed="false" disabled>全选</button>
                         <select id="accountPageSizeSelect" class="account-page-size-select"
                             onchange="handleAccountPageSizeChange(this.value)">
                             <option value="100">每页 100</option>
@@ -339,6 +342,9 @@
                             </div>
                         </div>
                         <div class="email-list-header-actions">
+                            <button id="emailSelectAllQuickBtn" class="quick-select-all-btn" type="button"
+                                onclick="toggleSelectAllEmails()" title="全选/取消全选当前邮件"
+                                aria-pressed="false" hidden>全选</button>
                             <button class="compose-mail-btn" id="composeGraphMailBtn" type="button" hidden
                                 onclick="openGraphSendMailModal()" title="以当前 Outlook 账号写邮件">
                                 写邮件

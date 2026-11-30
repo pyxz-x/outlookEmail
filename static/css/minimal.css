@@ -446,7 +446,8 @@ textarea::placeholder {
 .sort-btn,
 .provider-filter-btn,
 .account-filter-btn,
-.page-size-btn {
+.page-size-btn,
+.quick-select-all-btn {
     background: var(--glass-card) !important;
     border: 1px solid var(--glass-line-soft) !important;
     border-radius: var(--glass-radius-sm) !important;
@@ -457,7 +458,8 @@ textarea::placeholder {
 .sort-btn:hover,
 .provider-filter-btn:hover,
 .account-filter-btn:hover,
-.page-size-btn:hover {
+.page-size-btn:hover,
+.quick-select-all-btn:hover:not(:disabled) {
     background: var(--glass-card-hover) !important;
     border-color: var(--glass-line) !important;
     color: var(--skin-text);
@@ -1168,6 +1170,7 @@ iframe.email-body-frame {
 /* 暗色下控件应保持「深色玻璃」，避免浅底反色块 */
 :root[data-theme="dark"] .tag-filter-trigger,
 :root[data-theme="dark"] .provider-filter-btn,
+:root[data-theme="dark"] .quick-select-all-btn,
 :root[data-theme="dark"] .empty-state-refresh-btn,
 :root[data-theme="dark"] .account-pagination-footer,
 :root[data-theme="dark"] .email-pagination-footer,
@@ -1180,12 +1183,14 @@ iframe.email-body-frame {
 
 :root[data-theme="dark"] .tag-filter-trigger:hover,
 :root[data-theme="dark"] .provider-filter-btn:hover,
+:root[data-theme="dark"] .quick-select-all-btn:hover:not(:disabled),
 :root[data-theme="dark"] .empty-state-refresh-btn:hover {
     background: rgba(54, 59, 69, 0.7) !important;
     border-color: rgba(232, 236, 243, 0.4) !important;
     color: var(--skin-text) !important;
 }
 
+:root[data-theme="dark"] .quick-select-all-btn[aria-pressed="true"],
 :root[data-theme="dark"] .provider-filter-btn.active {
     background: rgba(232, 236, 243, 0.18) !important;
     border-color: rgba(236, 239, 245, 0.55) !important;
@@ -1824,10 +1829,16 @@ iframe.email-body-frame {
         border-left-color: transparent;
         min-height: 34px;
         display: flex;
-        align-items: center;
-        gap: 8px;
+        flex-direction: column;
+        justify-content: center;
+        align-items: stretch;
         font-size: var(--ui-font-base);
         transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .group-panel .group-row-1,
+    .group-list .group-row-1 {
+        width: 100%;
     }
 
     .group-list .group-item:hover {
@@ -1903,13 +1914,20 @@ iframe.email-body-frame {
 
     .sort-btn,
     .provider-filter-btn,
-    .tag-filter-trigger {
+    .tag-filter-trigger,
+    .account-toolbar .quick-select-all-btn {
         height: var(--ui-control-h-sm);
         min-height: var(--ui-control-h-sm);
         padding: 0 10px;
         font-size: var(--ui-font-xs);
         border-radius: var(--ui-radius-xs);
         letter-spacing: 0.01em;
+    }
+
+    .quick-select-all-btn[aria-pressed="true"] {
+        background: var(--glass-card-strong, var(--glass-card)) !important;
+        border-color: var(--glass-accent-line) !important;
+        color: var(--skin-text) !important;
     }
 
     .account-page-size-select {
@@ -2753,6 +2771,7 @@ textarea:focus,
 /* 25.3 暗色下的筛选项：去掉蓝调玻璃，改中性卡片 */
 :root[data-theme="dark"] .tag-filter-trigger,
 :root[data-theme="dark"] .provider-filter-btn,
+:root[data-theme="dark"] .quick-select-all-btn,
 :root[data-theme="dark"] .empty-state-refresh-btn,
 :root[data-theme="dark"] .account-pagination-footer,
 :root[data-theme="dark"] .email-pagination-footer,
@@ -2790,6 +2809,7 @@ textarea:focus,
     box-shadow: none !important;
 }
 
+:root[data-theme="dark"] .quick-select-all-btn[aria-pressed="true"],
 :root[data-theme="dark"] .provider-filter-btn.active {
     background: var(--glass-accent-soft) !important;
     border-color: var(--glass-accent-line) !important;

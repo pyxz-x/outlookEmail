@@ -272,6 +272,14 @@
                     : `全选${scopeLabel}`;
             }
 
+            const quickSelectAllBtn = document.getElementById('accountSelectAllQuickBtn');
+            if (quickSelectAllBtn) {
+                const allLoadedChecked = loadedAccountCount > 0 && checked.length === loadedAccountCount;
+                quickSelectAllBtn.textContent = allLoadedChecked ? '取消全选' : '全选';
+                quickSelectAllBtn.disabled = loadedAccountCount === 0;
+                quickSelectAllBtn.setAttribute('aria-pressed', allLoadedChecked ? 'true' : 'false');
+            }
+
             if (checked.length > 0) {
                 bar.style.display = 'flex';
                 panel?.classList.add('batch-toolbar-active');

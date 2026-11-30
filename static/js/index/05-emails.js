@@ -1354,12 +1354,14 @@
         function updateEmailBatchActionBar() {
             const bar = document.getElementById('emailBatchActionBar');
             const selectAllBtn = document.getElementById('emailSelectAllBtn');
+            const quickSelectAllBtn = document.getElementById('emailSelectAllQuickBtn');
             const markReadBtn = document.getElementById('batchMarkReadBtn');
             const panel = document.getElementById('emailListPanel');
             const selectedEmails = getSelectedEmailItems();
             const unreadSelectedCount = selectedEmails.filter(email => email.is_read === false).length;
             if (isTempEmailGroup) {
                 bar.style.display = 'none';
+                if (quickSelectAllBtn) quickSelectAllBtn.hidden = true;
                 panel?.classList.remove('batch-toolbar-active');
                 if (markReadBtn) {
                     markReadBtn.disabled = false;
@@ -1397,6 +1399,14 @@
                     markReadBtn.textContent = '设为已读';
                     markReadBtn.title = '';
                 }
+            }
+
+            if (quickSelectAllBtn) {
+                const hasEmails = currentEmails.length > 0;
+                const allSelected = hasEmails && selectedEmailIds.size === currentEmails.length;
+                quickSelectAllBtn.hidden = isTempEmailGroup || !hasEmails;
+                quickSelectAllBtn.textContent = allSelected ? '取消全选' : '全选';
+                quickSelectAllBtn.setAttribute('aria-pressed', allSelected ? 'true' : 'false');
             }
         }
 
