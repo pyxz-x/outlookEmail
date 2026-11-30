@@ -120,6 +120,115 @@ def absolute_form_action(action: str, current_url: str) -> str:
     return path
 
 
+_PIPL_CONSENT_API = "https://account.live.com/API/ChinaPIPLAccrual"
+
+
+def _decode_embedded_js_string(raw: str) -> str:
+    """还原页面内联 JSON 中被转义成 \\u002f 等形式的字符串。"""
+    if not raw:
+        return ""
+    try:
+        return json.loads(f'"{raw}"')
+    except Exception:
+        return (
+            raw.replace("\\u002f", "/")
+            .replace("\\u002F", "/")
+            .replace("\\u003a", ":")
+            .replace("\\u0026", "&")
+            .replace("\\u003d", "=")
+        )
+
+
+def accept_china_pipl_consent(
+    session: Any,
+    page_url: str,
+    page_html: str,
+    *,
+    log: Optional[Callable[[str], None]] = None,
+) -> Dict[str, Any]:
+    """处理 Microsoft 中国大陆账号的 PIPL（个人信息跨境）同意中断页。
+
+    该中断页没有普通 <form>，前端脚本会携带页面配置（uaid / scid / hpgid）
+    调用 API/ChinaPIPLAccrual 记录同意结果，然后跳转到
+    $Config.WLXAccount.chinaPIPLAccrual.successUrl 继续 OAuth 授权码流程。
+    """
+    html_text = page_html or ""
+    success_match = re.search(r'"successUrl"\s*:\s*"([^"]+)"', html_text)
+    if not success_match:
+        return {"ok": False, "detail": "PIPL 页面缺少 successUrl"}
+    success_url = _decode_embedded_js_string(success_match.group(1).strip())
+
+    def pick(pattern: str, default: str = "") -> str:
+        found = re.search(pattern, html_text)
+        return found.group(1).strip() if found else default
+
+    uaid = pick(r'"uaid"\s*:\s*"([0-9a-fA-F]+)"')
+    scid = pick(r'"scid"\s*:\s*(\d+)')
+    hpgid = pick(r'Account_ChinaPIPLAccrualInterruptPage_Client"\s*:\s*(\d+)') or pick(
+        r'"piplConsent"\s*:\s*(\d+)'
+    ) or pick(r'"hpgid"\s*:\s*(\d+)')
+    uiflvr = pick(r'"uiflvr"\s*:\s*(\d+)', "1")
+    eipt = _decode_embedded_js_string(pick(r'"eipt"\s*:\s*"((?:[^"\\]|\\.)*)"'))
+    tcxt = _decode_embedded_js_string(pick(r'"tcxt"\s*:\s*"((?:[^"\\]|\\.)*)"'))
+    canary = _decode_embedded_js_string(pick(r'"apiCanary"\s*:\s*"((?:[^"\\]|\\.)*)"'))
+
+    if not (uaid and scid and hpgid):
+        return {
+            "ok": False,
+            "detail": f"PIPL 页面配置不完整 (uaid={bool(uaid)}, scid={bool(scid)}, hpgid={bool(hpgid)})",
+        }
+
+    api_url = pick(r'"dataRequestor"\s*:\s*\{[^}]*?"url"\s*:\s*"([^"]+)"') or _PIPL_CONSENT_API
+    api_url = _decode_embedded_js_string(api_url)
+
+    payload = {
+        "uiflvr": int(uiflvr or 1),
+        "uaid": uaid,
+        "scid": int(scid),
+        "hpgid": int(hpgid),
+    }
+    headers = {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "x-ms-apiVersion": "2",
+        "x-ms-apiTransport": "xhr",
+        "hpgid": str(hpgid),
+        "uaid": uaid,
+        "Referer": page_url,
+    }
+    if eipt:
+        headers["eipt"] = eipt
+        headers["wlPreferIpt"] = "1"
+    if tcxt:
+        headers["tcxt"] = tcxt
+    if canary:
+        headers["canary"] = canary
+
+    graph_oauth_log(log, "提交 Microsoft 个人信息跨境（PIPL）同意")
+    try:
+        consent_resp = session.post(api_url, json=payload, headers=headers, timeout=30)
+    except Exception as exc:
+        return {"ok": False, "detail": f"PIPL 同意请求异常: {exc}"}
+
+    body_text = consent_resp.text or ""
+    try:
+        body_json = json.loads(body_text) if body_text.strip() else {}
+    except Exception:
+        body_json = {}
+
+    if consent_resp.status_code != 200:
+        return {
+            "ok": False,
+            "detail": f"PIPL 同意接口返回 HTTP {consent_resp.status_code}: {body_text[:160]}",
+        }
+    if isinstance(body_json, dict) and body_json.get("error"):
+        err = body_json.get("error")
+        code = err.get("code") if isinstance(err, dict) else err
+        return {"ok": False, "detail": f"PIPL 同意接口返回错误: {str(code)[:80]}"}
+
+    return {"ok": True, "success_url": success_url, "response": body_text[:200]}
+
+
 def extract_graph_refresh_token(
     email: str,
     password: str,
@@ -335,6 +444,21 @@ def extract_graph_refresh_token(
                 )
                 continue
 
+            if "pipl/accrue" in current_url or "ChinaPIPLAccrual" in current_url:
+                pipl_result = accept_china_pipl_consent(session, current_url, text, log=log)
+                if not pipl_result.get("ok"):
+                    return make_graph_oauth_response(
+                        False,
+                        "PIPL 同意页面处理失败",
+                        pipl_result.get("detail") or "无法完成 Microsoft 个人信息跨境同意",
+                    )
+                graph_oauth_log(log, "已确认 Microsoft 个人信息跨境同意（PIPL）")
+                success_url = pipl_result.get("success_url") or ""
+                if not success_url:
+                    return make_graph_oauth_response(False, "PIPL 同意页面处理失败", "未找到 successUrl")
+                resp2 = session.get(success_url, timeout=30, allow_redirects=False)
+                continue
+
             form_match = re.search(
                 r'<form[^>]*action="([^"]+)"[^>]*>(.*?)</form>',
                 text,
@@ -357,6 +481,14 @@ def extract_graph_refresh_token(
                         break
                     resp2 = session.get(loc, timeout=30, allow_redirects=False)
                 continue
+
+            if "account.live.com/Abuse" in current_url:
+                return make_graph_oauth_response(
+                    False,
+                    "微软风控拦截",
+                    "Microsoft 判定本次自动登录存在异常（Abuse），请稍后重试；"
+                    "若持续出现，请先用浏览器正常登录该账号一次，10 分钟后再试。",
+                )
 
             return make_graph_oauth_response(
                 False,

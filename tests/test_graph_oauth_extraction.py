@@ -176,6 +176,160 @@ class GraphTokenExtractorTests(unittest.TestCase):
         self.assertEqual(session.post_calls[3][0], 'https://account.live.com/proofs/Add')
         self.assertEqual(session.post_calls[3][1]['action'], 'Skip')
 
+    def test_handles_china_pipl_consent_page_and_continues_oauth(self):
+        auth_html = '''
+            <script>"urlPost":"https://login.live.com/post.srf","sCtx":"ctx"</script>
+            <input type="hidden" name="PPFT" value="flow-token">
+        '''
+        pipl_success_url = (
+            'https://login.live.com/oauth20_authorize.srf?uaid=aa11&client_id=shared-client'
+            '&opid=OPID1&opidt=123&res=success'
+        )
+        pipl_success_url_escaped = pipl_success_url.replace('/', '\\u002f')
+        pipl_page = f'''
+            <html>
+              <div id="piplConsentContinue" data-bind="click: triggerNext">Continue</div>
+              <script>
+                var $Config = {{ "WLXAccount": {{
+                  "chinaPIPLAccrual": {{
+                    "dataRequestor": {{ "url": "https://account.live.com/API/ChinaPIPLAccrual", "apiId": 201088 }},
+                    "successUrl": "{pipl_success_url_escaped}",
+                    "pageIds": {{ "piplConsent": 201087, "piplPrivacy": 201091 }},
+                    "cpgids": {{ "Account_ChinaPIPLAccrualInterruptPage_Client": 201087 }}
+                  }},
+                  "scid": 100232,
+                  "uiflvr": 1,
+                  "uaid": "aa11223344556677",
+                  "eipt": "eipt-value",
+                  "clientTelemetry": {{ "tcxt": "tcxt-value" }},
+                  "apiCanary": "canary-value"
+                }} }};
+              </script>
+            </html>
+        '''
+        session = FakeSession(
+            get_responses=[
+                FakeResponse(url='https://login.microsoftonline.com/auth', text=auth_html),
+                FakeResponse(
+                    url='https://account.live.com/pipl/accrue?mkt=EN-US',
+                    text=pipl_page,
+                ),
+                FakeResponse(
+                    status_code=302,
+                    headers={'Location': 'http://localhost/?code=pipl-code'},
+                ),
+            ],
+            post_responses=[
+                FakeResponse(
+                    status_code=302,
+                    headers={'Location': 'https://account.live.com/pipl/accrue?mkt=EN-US'},
+                ),
+                FakeResponse(url='https://account.live.com/API/ChinaPIPLAccrual', payload={'ok': True}),
+                FakeResponse(
+                    url='https://login.microsoftonline.com/token',
+                    payload={'access_token': 'access-token', 'refresh_token': 'rt-after-pipl'},
+                ),
+            ],
+        )
+        logs = []
+
+        result = web_outlook_app.extract_graph_refresh_token(
+            'pipl@example.com',
+            'password',
+            log=logs.append,
+            session_factory=lambda: session,
+        )
+
+        self.assertTrue(result['success'])
+        self.assertEqual(result['refresh_token'], 'rt-after-pipl')
+        consent_calls = [call for call in session.post_calls if call[0] == 'https://account.live.com/API/ChinaPIPLAccrual']
+        self.assertEqual(len(consent_calls), 1)
+        consent_headers = consent_calls[0][2]['headers']
+        self.assertEqual(
+            consent_calls[0][2]['json'],
+            {'uiflvr': 1, 'uaid': 'aa11223344556677', 'scid': 100232, 'hpgid': 201087},
+        )
+        self.assertEqual(consent_headers['canary'], 'canary-value')
+        self.assertEqual(consent_headers['tcxt'], 'tcxt-value')
+        self.assertEqual(consent_headers['eipt'], 'eipt-value')
+        self.assertEqual(consent_headers['wlPreferIpt'], '1')
+        self.assertEqual(consent_headers['hpgid'], '201087')
+        self.assertEqual(consent_headers['uaid'], 'aa11223344556677')
+        self.assertEqual(session.get_calls[2][0], pipl_success_url)
+        self.assertFalse(session.get_calls[2][1]['allow_redirects'])
+        self.assertIn('PIPL', '\n'.join(logs))
+        # 登录 + PIPL 同意 + 换取 token，共 3 次 POST
+        self.assertEqual(len(session.post_calls), 3)
+
+    def test_pipl_consent_failure_returns_actionable_error(self):
+        missing_success = '''
+            <script>
+              var $Config = { "WlxAccount": { "chinaPIPLAccrual": {
+                "cpgids": { "Account_ChinaPIPLAccrualInterruptPage_Client": 201087 }
+              }, "scid": 100232, "uaid": "aa11" } };
+            </script>
+        '''
+        result = web_outlook_app.accept_china_pipl_consent(
+            FakeSession(), 'https://account.live.com/pipl/accrue', missing_success
+        )
+        self.assertFalse(result['ok'])
+        self.assertIn('successUrl', result['detail'])
+
+        missing_ids = '''
+            <script>
+              var $Config = { "WlxAccount": { "chinaPIPLAccrual": {
+                "successUrl": "https://login.live.com/oauth20_authorize.srf?res=success"
+              } } };
+            </script>
+        '''
+        result = web_outlook_app.accept_china_pipl_consent(
+            FakeSession(), 'https://account.live.com/pipl/accrue', missing_ids
+        )
+        self.assertFalse(result['ok'])
+        self.assertIn('hpgid', result['detail'])
+
+        page = '''
+            <script>
+              var $Config = { "WlxAccount": { "chinaPIPLAccrual": {
+                "successUrl": "https://login.live.com/oauth20_authorize.srf?res=success",
+                "cpgids": { "Account_ChinaPIPLAccrualInterruptPage_Client": 201087 }
+              }, "scid": 100232, "uaid": "aa11" } };
+            </script>
+        '''
+        denied = FakeSession(post_responses=[FakeResponse(status_code=403, text='forbidden')])
+        result = web_outlook_app.accept_china_pipl_consent(
+            denied, 'https://account.live.com/pipl/accrue', page
+        )
+        self.assertFalse(result['ok'])
+        self.assertIn('403', result['detail'])
+
+    def test_abuse_interception_returns_actionable_error(self):
+        auth_html = '<script>"urlPost":"https://login.live.com/post.srf","sCtx":"ctx"</script><input type="hidden" name="PPFT" value="flow-token">'
+        session = FakeSession(
+            get_responses=[
+                FakeResponse(url='https://login.microsoftonline.com/auth', text=auth_html),
+                FakeResponse(
+                    url='https://account.live.com/Abuse?mkt=EN-US&uiflavor=host&lmif=40&abr=1',
+                    text='<html><body>abuse</body></html>',
+                ),
+            ],
+            post_responses=[
+                FakeResponse(
+                    status_code=302,
+                    headers={'Location': 'https://account.live.com/Abuse?mkt=EN-US&uiflavor=host&lmif=40&abr=1'},
+                ),
+            ],
+        )
+
+        result = web_outlook_app.extract_graph_refresh_token(
+            'abuse@example.com',
+            'password',
+            session_factory=lambda: session,
+        )
+
+        self.assertFalse(result['success'])
+        self.assertIn('风控', result['error'])
+
     def test_oauth_error_redirect_returns_sanitized_failure(self):
         auth_html = '<input name="PPFT" value="flow"><script>"urlPost":"https://post"</script>'
         session = FakeSession(

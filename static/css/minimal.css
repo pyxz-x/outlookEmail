@@ -717,24 +717,33 @@ iframe.email-body-frame {
     box-shadow: var(--glass-shadow-lg) !important;
 }
 
+/* header / footer 在基础样式里是 position:sticky 的：
+   底色必须保持不透明，并压在滚动内容之上，否则正文会从标题栏、按钮栏
+   后面透出来，出现「上下透明、文字重叠」。 */
 .modal-header {
     border-bottom: 1px solid var(--glass-line-soft);
-    background: linear-gradient(180deg, rgba(17, 24, 39, 0.026), rgba(17, 24, 39, 0.000));
+    background-color: var(--glass-panel-strong);
+    background-image: linear-gradient(180deg, rgba(17, 24, 39, 0.026), rgba(17, 24, 39, 0.000));
     border-radius: var(--glass-radius-xl) var(--glass-radius-xl) 0 0;
+    z-index: 2;
 }
 
 :root[data-theme="dark"] .modal-header {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0));
+    background-color: var(--glass-panel-strong);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0));
 }
 
 .modal-footer {
     border-top: 1px solid var(--glass-line-soft) !important;
-    background: rgba(17, 24, 39, 0.021) !important;
+    background-color: var(--glass-panel-strong) !important;
+    background-image: linear-gradient(0deg, rgba(17, 24, 39, 0.021), rgba(17, 24, 39, 0.021)) !important;
     border-radius: 0 0 var(--glass-radius-xl) var(--glass-radius-xl);
+    z-index: 2;
 }
 
 :root[data-theme="dark"] .modal-footer {
-    background: rgba(255, 255, 255, 0.04) !important;
+    background-color: var(--glass-panel-strong) !important;
+    background-image: linear-gradient(0deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.04)) !important;
 }
 
 .modal-close {
@@ -915,9 +924,12 @@ iframe.email-body-frame {
     background-clip: content-box;
 }
 
+/* 选中文字：背景用清晰的强调色，文字保留自身颜色。
+   原写法 (color: var(--skin-text)) 在深色日志面板里会把选中文字变成近黑色，
+   深底上几乎看不见，看起来像「复制变黑」。 */
 ::selection {
-    background: var(--glass-accent-soft);
-    color: var(--skin-text);
+    background: rgba(96, 165, 250, 0.32);
+    color: inherit;
 }
 
 /* ------------------------------------------------------------------ */
