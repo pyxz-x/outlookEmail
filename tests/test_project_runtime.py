@@ -2870,7 +2870,7 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         self.assertIn('const method = encodeURIComponent(getCurrentEmailRemoteActionMethod(currentEmailDetail));', emails_js)
         self.assertIn("id_mode: data.email?.id_mode || selectedEmail?.id_mode || ''", emails_js)
 
-    def test_account_sort_ui_uses_sort_order_and_created_at(self):
+    def test_account_sort_ui_removed_but_preference_logic_kept(self):
         layout_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'layout.html').read_text(encoding='utf-8')
         settings_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
         dialog_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-primary.html').read_text(encoding='utf-8')
@@ -2879,8 +2879,10 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         settings_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '07-settings.js').read_text(encoding='utf-8')
 
         self.assertNotIn('data-sort="refresh_time"', layout_html)
-        self.assertIn('data-sort="sort_order"', layout_html)
-        self.assertIn('data-sort="created_at"', layout_html)
+        self.assertNotIn('class="sort-control', layout_html)
+        self.assertNotIn('data-sort="sort_order"', layout_html)
+        self.assertNotIn('data-sort="created_at"', layout_html)
+        self.assertIn("const sortControlEl = document.querySelector('.sort-control');", groups_js)
         self.assertIn('id="settingsShowAccountCreatedAt"', settings_html)
         self.assertIn('id="settingsShowAccountSortOrder"', settings_html)
         self.assertIn('id="settingsShowGroupId"', settings_html)

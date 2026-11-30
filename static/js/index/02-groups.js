@@ -960,7 +960,8 @@
                 // 显示渠道筛选、隐藏排序
                 const providerFilterEl = document.getElementById('tempEmailProviderFilter');
                 if (providerFilterEl) providerFilterEl.style.display = 'flex';
-                document.querySelector('.sort-control').style.display = 'none';
+                const sortControlEl = document.querySelector('.sort-control');
+                if (sortControlEl) sortControlEl.style.display = 'none';
                 document.getElementById('accountPageSizeContainer').style.display = 'none';
                 syncAccountSearchScopeVisibility();
                 updateTagFilter();
@@ -992,7 +993,8 @@
                 // 隐藏渠道筛选、显示排序、恢复标签筛选
                 const providerFilterEl = document.getElementById('tempEmailProviderFilter');
                 if (providerFilterEl) providerFilterEl.style.display = 'none';
-                document.querySelector('.sort-control').style.display = 'flex';
+                const sortControlEl = document.querySelector('.sort-control');
+                if (sortControlEl) sortControlEl.style.display = 'flex';
                 document.getElementById('accountPageSizeContainer').style.display = 'flex';
                 syncAccountSearchScopeVisibility();
                 syncAccountPageSizeSelect();

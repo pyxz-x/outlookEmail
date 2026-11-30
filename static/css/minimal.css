@@ -300,6 +300,13 @@ body {
     .email-detail-panel {
         position: relative;
     }
+
+    /* 批量操作栏在桌面端是飞出账号面板右侧的浮层（见 04-account-panel.css），
+       玻璃面板的 overflow:hidden 会把它整块裁掉；选中账号时放开裁剪并提升层叠顺序 */
+    .account-panel.batch-toolbar-active {
+        overflow: visible;
+        z-index: 6;
+    }
 }
 
 /* 移动端：面板沿用 fixed 抽屉定位，玻璃层只需去掉圆角冲突 */
