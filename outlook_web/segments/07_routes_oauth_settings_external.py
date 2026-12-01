@@ -1881,26 +1881,94 @@ def api_queue_account_for_outlook_auto_auth(account_id):
 @app.route('/api/accounts/batch-outlook-auto-auth', methods=['POST'])
 @login_required
 def api_batch_queue_accounts_for_outlook_auto_auth():
-    """批量将正式 Outlook 账号加入自动化授权队列。"""
+    """批量将正式 Outlook 账号加入自动化授权队列。
+
+    账号读取、标签读取与上传表写入均按块批量处理：MySQL 下每次往返约 13ms，
+    若逐账号处理，全选上千个账号会让接口耗时达到分钟级。
+    """
     data = request.get_json(silent=True) or {}
     account_ids = normalize_account_ids(data.get('account_ids') or [])
     if not account_ids:
         return jsonify({'success': False, 'error': '请选择要加入自动授权的账号'}), 400
 
-    results: List[Dict[str, Any]] = []
-    added = updated = failed = 0
-    for account_id in account_ids:
-        outcome = _queue_formal_account_for_auto_auth(account_id)
-        results.append(outcome)
-        if not outcome.get('success'):
-            failed += 1
-            continue
-        if outcome.get('status') == 'updated':
-            updated += 1
-        else:
-            added += 1
+    accounts_by_id = get_accounts_by_ids(account_ids)
+    result_by_id: Dict[int, Dict[str, Any]] = {}
+    entries: List[Dict[str, Any]] = []
 
+    for account_id in account_ids:
+        account = accounts_by_id.get(account_id)
+        if not account:
+            result_by_id[account_id] = {
+                'success': False,
+                'account_id': account_id,
+                'error': '账号不存在',
+                'error_code': 'ACCOUNT_NOT_FOUND',
+            }
+            continue
+
+        account_type = str(account.get('account_type') or 'outlook').lower()
+        if account_type == 'imap':
+            result_by_id[account_id] = {
+                'success': False,
+                'account_id': account_id,
+                'email': str(account.get('email') or ''),
+                'error': 'IMAP 账号不支持加入 Outlook 自动化授权',
+                'error_code': 'ACCOUNT_AUTO_AUTH_UNSUPPORTED',
+            }
+            continue
+
+        email = str(account.get('email') or '').strip()
+        password = str(account.get('password') or '').strip()
+        if not email or not password:
+            result_by_id[account_id] = {
+                'success': False,
+                'account_id': account_id,
+                'email': email,
+                'error': '账号密码为空或无法解密，请先在编辑中设置密码',
+                'error_code': 'ACCOUNT_PASSWORD_MISSING',
+            }
+            continue
+
+        entries.append({
+            'account_id': account_id,
+            'email': email,
+            'password': password,
+            'remark': str(account.get('remark') or '').strip(),
+            'group_id': account.get('group_id') or DEFAULT_GROUP_ID,
+            'proxy_url': str(account.get('proxy_url') or '').strip(),
+            'tag_ids': [tag.get('id') for tag in (account.get('tags') or [])],
+        })
+
+    added = updated = 0
+    if entries:
+        bulk_result = upsert_upload_accounts_for_auto_auth(entries)
+        added = int(bulk_result.get('added') or 0)
+        updated = int(bulk_result.get('updated') or 0)
+        bulk_results = bulk_result.get('results') or {}
+        for entry in entries:
+            outcome = bulk_results.get(entry['account_id']) or {}
+            if not outcome.get('success'):
+                result_by_id[entry['account_id']] = {
+                    'success': False,
+                    'account_id': entry['account_id'],
+                    'email': entry['email'],
+                    'error': '邮箱或密码无效，无法加入自动授权',
+                    'error_code': 'ACCOUNT_AUTO_AUTH_INVALID',
+                }
+                continue
+            result_by_id[entry['account_id']] = {
+                'success': True,
+                'account_id': entry['account_id'],
+                'upload_account_id': outcome.get('upload_account_id'),
+                'email': outcome.get('email'),
+                'status': outcome.get('status'),
+            }
+
+    results: List[Dict[str, Any]] = [
+        result_by_id[account_id] for account_id in account_ids if account_id in result_by_id
+    ]
     get_db().commit()
+    failed = len(account_ids) - added - updated
     return jsonify({
         'success': True,
         'message': f'已处理 {len(account_ids)} 个账号：新增 {added}，重新入队 {updated}，失败 {failed}',

@@ -2,6 +2,7 @@
 
 import importlib
 import os
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -333,6 +334,110 @@ class OutlookAutoAuthQueueTests(unittest.TestCase):
                 ).fetchall()
             }
         self.assertEqual(emails, {'batch-ok-1@outlook.com', 'batch-ok-2@outlook.com'})
+
+    def test_batch_auto_auth_batches_database_round_trips(self):
+        """批量入队应使用按块查询，而不是每账号 6 条语句（MySQL 下单条约 13ms）。"""
+        ids = [self._add_outlook_account(f'bulk-{index}@outlook.com', f'pwd-{index}')
+               for index in range(60)]
+        stats = {'statements': 0}
+        original_connect = web_outlook_app.db_compat.connect
+
+        def counting_connect(*args, **kwargs):
+            connection = original_connect(*args, **kwargs)
+            if isinstance(connection, sqlite3.Connection):
+                connection.set_trace_callback(lambda statement: stats.__setitem__(
+                    'statements', stats['statements'] + 1))
+            return connection
+
+        with patch.object(web_outlook_app.db_compat, 'connect', side_effect=counting_connect):
+            response = self.client.post(
+                '/api/accounts/batch-outlook-auto-auth',
+                json={'account_ids': ids},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload['added'], 60)
+        self.assertEqual(payload['updated'], 0)
+        self.assertEqual(payload['failed'], 0)
+        # 60 个账号仍应保持个位数语句；旧实现约 6 条/账号 = 360 条。
+        self.assertLess(stats['statements'], 30, f'语句数过多: {stats["statements"]}')
+
+        with self.app.app_context():
+            rows = web_outlook_app.get_db().execute(
+                'SELECT email, password, source, is_authorized, status FROM outlook_upload_accounts ORDER BY email'
+            ).fetchall()
+        self.assertEqual(len(rows), 60)
+        for row in rows:
+            self.assertTrue(row['password'].startswith('enc:'), '密码必须加密存储')
+            self.assertEqual(row['source'], 'auto_auth')
+            self.assertEqual(row['is_authorized'], 0)
+            self.assertEqual(row['status'], 'active')
+
+    def test_batch_auto_auth_copies_group_tags_and_proxy_for_many_accounts(self):
+        with self.app.app_context():
+            group_id = web_outlook_app.add_group('批量自动授权分组')
+            self.assertIsNotNone(group_id)
+            tag_id = web_outlook_app.add_tag('批量自动授权标签', '#123456')
+            self.assertIsNotNone(tag_id)
+
+        ids = []
+        for index in range(5):
+            email = f'bulk-meta-{index}@outlook.com'
+            with self.app.app_context():
+                self.assertTrue(web_outlook_app.add_account(
+                    email,
+                    f'meta-pwd-{index}',
+                    'client-id',
+                    'refresh-token',
+                    group_id=group_id,
+                    remark=f'meta remark {index}',
+                    account_type='outlook',
+                    provider='outlook',
+                    proxy_url='socks5://bulk-meta:1080',
+                ))
+                account = web_outlook_app.get_account_by_email(email)
+                self.assertTrue(web_outlook_app.add_account_tag(account['id'], tag_id))
+                ids.append(account['id'])
+
+        response = self.client.post(
+            '/api/accounts/batch-outlook-auto-auth',
+            json={'account_ids': ids},
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload['added'], 5)
+
+        with self.app.app_context():
+            rows = web_outlook_app.get_db().execute(
+                'SELECT group_id, proxy_url, tag_ids FROM outlook_upload_accounts'
+            ).fetchall()
+        self.assertEqual(len(rows), 5)
+        for row in rows:
+            self.assertEqual(row['group_id'], group_id)
+            self.assertEqual(row['proxy_url'], 'socks5://bulk-meta:1080')
+            self.assertEqual(row['tag_ids'], str(tag_id))
+
+    def test_batch_auto_auth_requeue_keeps_upload_ids(self):
+        ids = [self._add_outlook_account(f'requeue-{index}@outlook.com', f'pwd-{index}')
+               for index in range(3)]
+
+        first = self.client.post('/api/accounts/batch-outlook-auto-auth', json={'account_ids': ids}).get_json()
+        self.assertEqual(first['added'], 3)
+        upload_ids = {item['account_id']: item['upload_account_id'] for item in first['results']}
+
+        second = self.client.post('/api/accounts/batch-outlook-auto-auth', json={'account_ids': ids}).get_json()
+        self.assertEqual(second['added'], 0)
+        self.assertEqual(second['updated'], 3)
+        for item in second['results']:
+            self.assertEqual(item['status'], 'updated')
+            self.assertEqual(item['upload_account_id'], upload_ids[item['account_id']])
+
+        with self.app.app_context():
+            count = web_outlook_app.get_db().execute(
+                'SELECT COUNT(*) AS cnt FROM outlook_upload_accounts'
+            ).fetchone()['cnt']
+        self.assertEqual(count, 3)
 
     def test_batch_auto_auth_requires_account_ids(self):
         response = self.client.post('/api/accounts/batch-outlook-auto-auth', json={})

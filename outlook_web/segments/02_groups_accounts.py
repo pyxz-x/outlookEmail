@@ -1410,6 +1410,50 @@ def get_account_by_id(account_id: int) -> Optional[Dict]:
     return resolve_account_record(row)
 
 
+def get_accounts_by_ids(account_ids: List[int], db=None) -> Dict[int, Dict[str, Any]]:
+    """批量读取账号（含标签与别名），返回 {account_id: account}。
+
+    与逐条 ``get_account_by_id`` 相比，这里把「账号行 + 别名 + 标签」合并为按块查询，
+    供批量加入自动授权等需要处理大量账号的场景使用，避免每账号 3~4 次往返。
+    """
+    normalized_ids: List[int] = []
+    seen_ids = set()
+    for raw_id in account_ids or []:
+        try:
+            account_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        if account_id in seen_ids:
+            continue
+        seen_ids.add(account_id)
+        normalized_ids.append(account_id)
+    if not normalized_ids:
+        return {}
+
+    database = db or get_db()
+    aliases_by_account = get_account_aliases_map(normalized_ids, database)
+    tags_by_account = get_account_tags_map(normalized_ids, database)
+
+    accounts: Dict[int, Dict[str, Any]] = {}
+    for chunk_ids in chunk_account_ids(normalized_ids):
+        placeholders = ','.join('?' * len(chunk_ids))
+        rows = database.execute(f'''
+            SELECT a.*, g.name as group_name, g.color as group_color
+            FROM accounts a
+            LEFT JOIN groups g ON a.group_id = g.id
+            WHERE a.id IN ({placeholders})
+        ''', chunk_ids).fetchall()
+        for row in rows:
+            account_id = int(row['id'])
+            account = resolve_account_record(
+                row,
+                aliases=aliases_by_account.get(account_id, []),
+            )
+            account['tags'] = tags_by_account.get(account_id, [])
+            accounts[account_id] = account
+    return accounts
+
+
 def get_latest_account_refresh_log(account_id: int, db=None) -> Optional[Dict[str, Any]]:
     """获取账号最近一次刷新结果"""
     database = db or get_db()
@@ -1859,6 +1903,136 @@ def upsert_upload_account_for_auto_auth(email: str, password: str,
         'proxy_url': normalized_proxy,
         'tag_ids': decode_upload_tag_ids(encoded_tag_ids),
     }
+
+
+def _auto_auth_upsert_chunk_size(database: Any) -> int:
+    """多行 upsert 的分块大小。
+
+    MySQL 下参数会被 db_compat 内联进 SQL 文本，可以放大块；SQLite 仍使用占位符，
+    受 SQLITE_MAX_VARIABLE_NUMBER 限制（旧版本 999），因此使用较小块。
+    """
+    try:
+        from outlook_web import db_compat
+        if isinstance(database, db_compat.Connection):
+            return 500
+    except Exception:
+        pass
+    return 100
+
+
+def upsert_upload_accounts_for_auto_auth(entries: List[Dict[str, Any]],
+                                         db=None) -> Dict[str, Any]:
+    """批量入队 helper：一次多行 upsert，替代逐账号的 SELECT + INSERT/UPDATE。
+
+    ``entries`` 每项为 ``{'account_id', 'email', 'password', 'remark', 'group_id',
+    'proxy_url', 'tag_ids'}``；不在本函数内 commit，由调用方统一提交。
+    返回 ``{'results': {account_id: {...}}, 'added': int, 'updated': int}``。
+    """
+    database = db or get_db()
+    results: Dict[Any, Dict[str, Any]] = {}
+    prepared: List[Dict[str, Any]] = []
+    group_cache: Dict[Any, int] = {}
+
+    for entry in entries or []:
+        account_id = entry.get('account_id')
+        normalized_email = normalize_upload_email(entry.get('email'))
+        raw_password = entry.get('password')
+        raw_password = str(raw_password) if raw_password is not None else ''
+        if '@' not in normalized_email or not raw_password:
+            results[account_id] = {
+                'success': False,
+                'email': normalized_email,
+                'error_code': 'ACCOUNT_AUTO_AUTH_INVALID',
+            }
+            continue
+        group_key = entry.get('group_id')
+        if group_key not in group_cache:
+            group_cache[group_key] = resolve_upload_group_id(group_key)
+        prepared.append({
+            'account_id': account_id,
+            'email': normalized_email,
+            'password': encrypt_data(raw_password),
+            'remark': str(entry.get('remark') or ''),
+            'group_id': group_cache[group_key],
+            'proxy_url': str(entry.get('proxy_url') or '').strip(),
+            'tag_ids': encode_upload_tag_ids(entry.get('tag_ids')),
+        })
+
+    if not prepared:
+        return {'results': results, 'added': 0, 'updated': 0}
+
+    emails = [item['email'] for item in prepared]
+    existing_emails = set()
+    for chunk_emails in chunk_account_ids(emails, 500):
+        placeholders = ','.join('?' * len(chunk_emails))
+        rows = database.execute(
+            f'SELECT email FROM outlook_upload_accounts WHERE email IN ({placeholders})',
+            chunk_emails,
+        ).fetchall()
+        for row in rows:
+            existing_emails.add(normalize_upload_email(dict(row).get('email')))
+
+    for chunk_items in chunk_account_ids(prepared, _auto_auth_upsert_chunk_size(database)):
+        values_sql = ',\n            '.join(
+            "(?, ?, ?, 'auto_auth', 0, 'active', ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            for _ in chunk_items
+        )
+        params: List[Any] = []
+        for item in chunk_items:
+            params.extend([
+                item['email'],
+                item['password'],
+                item['remark'],
+                item['group_id'],
+                item['proxy_url'],
+                item['tag_ids'],
+            ])
+        database.execute(
+            f'''
+            INSERT INTO outlook_upload_accounts
+                (email, password, remark, source, is_authorized, status, group_id, proxy_url, tag_ids, created_at, updated_at)
+            VALUES
+                {values_sql}
+            ON CONFLICT(email) DO UPDATE SET
+                password = excluded.password,
+                remark = excluded.remark,
+                source = 'auto_auth',
+                is_authorized = 0,
+                status = 'active',
+                group_id = excluded.group_id,
+                proxy_url = excluded.proxy_url,
+                tag_ids = excluded.tag_ids,
+                updated_at = CURRENT_TIMESTAMP
+            ''',
+            params,
+        )
+
+    upload_ids: Dict[str, int] = {}
+    for chunk_emails in chunk_account_ids(emails, 500):
+        placeholders = ','.join('?' * len(chunk_emails))
+        rows = database.execute(
+            f'SELECT id, email FROM outlook_upload_accounts WHERE email IN ({placeholders})',
+            chunk_emails,
+        ).fetchall()
+        for row in rows:
+            row_data = dict(row)
+            upload_ids[normalize_upload_email(row_data.get('email'))] = int(row_data.get('id'))
+
+    added = updated = 0
+    for item in prepared:
+        is_update = item['email'] in existing_emails
+        if is_update:
+            updated += 1
+        else:
+            added += 1
+        results[item['account_id']] = {
+            'success': True,
+            'email': item['email'],
+            'status': 'updated' if is_update else 'added',
+            'upload_account_id': upload_ids.get(item['email']),
+        }
+
+    return {'results': results, 'added': added, 'updated': updated}
 
 
 def get_upload_account_plain_password(row: Any, *, tolerate_decrypt_error: bool = False) -> str:
