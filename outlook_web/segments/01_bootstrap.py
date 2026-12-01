@@ -11,6 +11,7 @@ import email
 import imaplib
 import logging
 import sqlite3
+from outlook_web import db_compat
 import os
 import hashlib
 import secrets
@@ -1246,7 +1247,7 @@ def get_db():
     """获取数据库连接"""
     db = getattr(g, '_database', None)
     if db is None:
-        db = g._database = sqlite3.connect(DATABASE)
+        db = g._database = db_compat.connect(DATABASE)
         db.execute('PRAGMA foreign_keys = ON')
         db.row_factory = sqlite3.Row
     return db
@@ -1339,7 +1340,7 @@ def normalize_group_sort_orders_on_startup(cursor) -> None:
 
 def init_db():
     """初始化数据库"""
-    conn = sqlite3.connect(DATABASE)
+    conn = db_compat.connect(DATABASE)
     conn.execute('PRAGMA foreign_keys = ON')
     cursor = conn.cursor()
     

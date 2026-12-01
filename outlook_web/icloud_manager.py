@@ -1,6 +1,7 @@
 """Per-account coordination, persistent retries and one-shot iCloud scheduling."""
 
 import sqlite3
+from outlook_web import db_compat
 import threading
 import time
 from contextlib import contextmanager
@@ -27,7 +28,7 @@ class ICloudManager:
 
     @contextmanager
     def store(self):
-        db = sqlite3.connect(self.database, timeout=10)
+        db = db_compat.connect(self.database, timeout=10)
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA foreign_keys=ON')
         try:

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """重置 Web 登录密码（忘记密码时的官方运维入口）。
 
-不需要旧密码；需要能访问数据库文件的主机权限。
+不需要旧密码；SQLite 模式需要能访问数据库文件的主机权限，MySQL 模式需要可用的连接配置。
 仅支持交互式终端输入新密码（不提供 --password / stdin 密码通道）。
 
 与 Web 应用行为对齐：
@@ -13,6 +13,8 @@
 用法:
   python scripts/reset_login_password.py
   DATABASE_PATH=/path/to/outlook_accounts.db python scripts/reset_login_password.py
+  # 已切换到 MySQL 时（自动读取 .env / .env.local 中的 DB_BACKEND 与 MYSQL_*）
+  python scripts/reset_login_password.py
 
 Docker 示例:
   docker exec -it <container> python scripts/reset_login_password.py
@@ -27,7 +29,7 @@ import secrets
 import sqlite3
 import sys
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Any, Optional, Tuple
 
 # 与 outlook_web/segments/01_bootstrap.py / 设置页改密保持一致
 MIN_PASSWORD_LENGTH = 8
@@ -42,6 +44,16 @@ class ResetError(Exception):
 
 def project_root() -> Path:
     return Path(__file__).resolve().parent.parent
+
+
+def _db_compat():
+    """延迟导入项目内的数据库兼容层（脚本可能从任意工作目录运行）。"""
+    root = str(project_root())
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from outlook_web import db_compat
+
+    return db_compat
 
 
 def load_dotenv_file(path: Path) -> None:
@@ -142,15 +154,12 @@ def prompt_new_password() -> str:
     return password
 
 
-def _table_exists(conn: sqlite3.Connection, name: str) -> bool:
-    row = conn.execute(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-        (name,),
-    ).fetchone()
-    return row is not None
+def _table_exists(conn: Any, name: str) -> bool:
+    """表是否存在；SQLite 与 MySQL 后端都能判断。"""
+    return _db_compat().table_exists(conn, name)
 
 
-def _upsert_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
+def _upsert_setting(conn: Any, key: str, value: str) -> None:
     conn.execute(
         """
         INSERT OR REPLACE INTO settings (key, value, updated_at)
@@ -160,7 +169,7 @@ def _upsert_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
     )
 
 
-def _get_setting(conn: sqlite3.Connection, key: str) -> Optional[str]:
+def _get_setting(conn: Any, key: str) -> Optional[str]:
     row = conn.execute(
         "SELECT value FROM settings WHERE key = ?",
         (key,),
@@ -170,7 +179,7 @@ def _get_setting(conn: sqlite3.Connection, key: str) -> Optional[str]:
     return row[0]
 
 
-def write_audit_log(conn: sqlite3.Connection, details: str) -> None:
+def write_audit_log(conn: Any, details: str) -> None:
     """写入审计日志；表不存在或失败时静默跳过（与应用 log_audit 一致）。"""
     if not _table_exists(conn, "audit_logs"):
         return
@@ -202,7 +211,11 @@ def reset_login_password(db_path: Path, new_password: str) -> Tuple[str, str]:
     if error:
         raise ResetError(error)
 
-    if not db_path.is_file():
+    db_compat = _db_compat()
+    mysql_mode = db_compat.mysql_enabled()
+    target = db_compat.describe_backend() if mysql_mode else str(db_path)
+
+    if not mysql_mode and not db_path.is_file():
         raise ResetError(
             f"数据库文件不存在: {db_path}\n"
             "请确认 DATABASE_PATH 或默认 data/outlook_accounts.db 是否正确。"
@@ -212,14 +225,14 @@ def reset_login_password(db_path: Path, new_password: str) -> Tuple[str, str]:
     new_version = secrets.token_urlsafe(24)
 
     try:
-        conn = sqlite3.connect(str(db_path))
+        conn = db_compat.connect(str(db_path))
     except sqlite3.Error as exc:
-        raise ResetError(f"无法打开数据库: {db_path} ({exc})") from exc
+        raise ResetError(f"无法打开数据库: {target} ({exc})") from exc
 
     try:
         if not _table_exists(conn, "settings"):
             raise ResetError(
-                f"数据库缺少 settings 表，不是有效的 OutlookEmail 库: {db_path}"
+                f"数据库缺少 settings 表，不是有效的 OutlookEmail 库: {target}"
             )
         _upsert_setting(conn, LOGIN_PASSWORD_KEY, hashed)
         _upsert_setting(conn, LOGIN_SESSION_VERSION_KEY, new_version)
@@ -267,12 +280,14 @@ def main(argv: Optional[list] = None) -> int:
         return int(code) if isinstance(code, int) else 1
 
     db_path = resolve_database_path()
-    print(f"数据库: {db_path}")
+    db_compat = _db_compat()
+    mysql_mode = db_compat.mysql_enabled()
+    print(f"数据库: {db_compat.describe_backend() if mysql_mode else db_path}")
     print("说明: 重置不需要旧密码；成功后所有已登录会话将失效。")
     print("建议: 若服务正在运行，可先停止再重置（非强制）。")
     print("-" * 40)
 
-    if not db_path.is_file():
+    if not mysql_mode and not db_path.is_file():
         print(
             f"错误: 数据库文件不存在: {db_path}",
             file=sys.stderr,

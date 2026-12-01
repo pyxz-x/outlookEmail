@@ -10,3 +10,5 @@ pystray>=0.19.5
 Pillow>=10.0.0
 # 授权弹窗「自动授权」：驱动本机 Chrome/Edge 打开新窗口并自动填写账号密码
 playwright>=1.40.0
+# 切换到 MySQL / MariaDB 时使用（DB_BACKEND=mysql）
+pymysql>=1.1.0

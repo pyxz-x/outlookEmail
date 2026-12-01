@@ -1,5 +1,6 @@
 from __future__ import annotations
 from outlook_web.icloud_mail import belongs_to, recipient_addresses
+from outlook_web import db_compat
 
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime, timedelta, timezone
@@ -1393,7 +1394,7 @@ def run_full_refresh(snapshot_trigger_type: str, log_refresh_type: str,
                      due_only: bool = False) -> Dict[str, Any]:
     lock_acquired = False
     owns_connection = db_conn is None
-    conn = db_conn or sqlite3.connect(DATABASE)
+    conn = db_conn or db_compat.connect(DATABASE)
     conn.execute('PRAGMA foreign_keys = ON')
     conn.row_factory = sqlite3.Row
     accounts: List[sqlite3.Row] = []
@@ -1590,7 +1591,7 @@ def stream_full_refresh_events(snapshot_trigger_type: str, log_refresh_type: str
         acquire_token_refresh_run_lock()
         lock_acquired = True
         clear_token_refresh_stop_request()
-        conn = sqlite3.connect(DATABASE)
+        conn = db_compat.connect(DATABASE)
         conn.execute('PRAGMA foreign_keys = ON')
         conn.row_factory = sqlite3.Row
 
@@ -1731,7 +1732,7 @@ def stream_failed_refresh_events():
         acquire_token_refresh_run_lock()
         lock_acquired = True
         clear_token_refresh_stop_request()
-        conn = sqlite3.connect(DATABASE)
+        conn = db_compat.connect(DATABASE)
         conn.execute('PRAGMA foreign_keys = ON')
         conn.row_factory = sqlite3.Row
 
@@ -1910,7 +1911,7 @@ def stream_selected_refresh_events(account_ids: List[int]):
         acquire_token_refresh_run_lock()
         lock_acquired = True
         clear_token_refresh_stop_request()
-        conn = sqlite3.connect(DATABASE)
+        conn = db_compat.connect(DATABASE)
         conn.execute('PRAGMA foreign_keys = ON')
         conn.row_factory = sqlite3.Row
 

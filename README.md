@@ -713,7 +713,7 @@ curl -H "X-API-Key: your-api-key" \
 
 ### 后端技术栈
 - **Flask 3.0+** - Web 框架
-- **SQLite 3** - 数据库
+- **SQLite 3 / MySQL 5.7+** - 数据库（默认 SQLite，可用环境变量切换到 MySQL / MariaDB）
 - **Requests / requests[socks]** - HTTP 客户端与代理支持
 - **IMAP4_SSL** - IMAP 协议支持
 - **Microsoft Graph API** - Outlook/Hotmail 邮件 API
@@ -728,9 +728,35 @@ curl -H "X-API-Key: your-api-key" \
 
 ### 系统要求
 - Python 3.9+
-- SQLite 3
+- SQLite 3（默认）或 MySQL 5.7+ / MariaDB（可选，通过环境变量切换）
 - Docker（可选）
 - 2GB+ 内存
+
+### 使用 MySQL 数据库（可选）
+
+默认使用 SQLite。如需改用 MySQL 5.7+ / MariaDB，先在 `.env` 或 `.env.local` 中填写连接信息（可参考仓库根目录的 `.env.example`，这两个文件都已被 `.gitignore` 忽略）：
+
+```env
+DB_BACKEND=mysql
+MYSQL_HOST=127.0.0.1
+MYSQL_PORT=3306
+MYSQL_USER=outlook
+MYSQL_PASSWORD=你的密码
+MYSQL_DATABASE=outlookdb
+# 也可改用连接串（优先级更高）：DATABASE_URL=mysql://user:password@host:3306/outlookdb
+```
+
+然后执行一次建表与数据迁移（会读取同样的环境变量，凭据不会写进代码）：
+
+```bash
+DB_BACKEND=mysql MYSQL_HOST=127.0.0.1 MYSQL_PORT=3306 \
+MYSQL_USER=outlook MYSQL_PASSWORD=你的密码 MYSQL_DATABASE=outlookdb \
+python scripts/migrate_to_mysql.py --recreate
+```
+
+之后正常启动应用即可；`--recreate` 会先删除重建这些表，重复执行相当于把 SQLite 数据重新同步到 MySQL。
+
+兼容说明：SQLite 方言在运行时被翻译为 MySQL，包括 `INSERT OR IGNORE/REPLACE`、`ON CONFLICT ... DO UPDATE`、`datetime()` / `strftime()` / `julianday()`、`PRAGMA` 元数据查询等；MySQL 5.7 不支持函数索引与部分索引，`idx_cloudflare_channels_name_lower`、`idx_cloudflare_channels_single_default` 两个索引会被自动跳过（功能不受影响）。
 
 ## 📝 依赖说明
 
@@ -743,6 +769,7 @@ APScheduler>=3.10.0       # 定时任务
 croniter>=1.3.0           # Cron 表达式解析
 bcrypt>=4.0.0             # 密码哈希
 cryptography>=41.0.0      # 数据加密
+pymysql>=1.1.0            # 切换到 MySQL / MariaDB 时使用（可选）
 ```
 ## 常见问题
 ### Gmail怎么获取应用密码
