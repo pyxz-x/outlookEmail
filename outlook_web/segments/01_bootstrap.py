@@ -2690,8 +2690,60 @@ init_app()
 
 # ==================== 设置操作 ====================
 
+def _settings_snapshot_from_g(create: bool = True):
+    """返回当前请求的设置快照（dict）。
+
+    仅在 Flask 请求上下文中启用：一次 `SELECT key, value FROM settings` 载入全部设置。
+    非请求上下文（脚本、后台线程、定时任务）返回 None，调用方继续走单键查询，
+    以避免长生命周期上下文里快照过期。
+    """
+    try:
+        from flask import g, has_request_context
+    except Exception:
+        return None
+    try:
+        if not has_request_context():
+            return None
+    except Exception:
+        return None
+    snapshot = getattr(g, '_settings_snapshot', None)
+    if snapshot is None:
+        if not create:
+            return None
+        snapshot = _load_all_settings()
+        try:
+            g._settings_snapshot = snapshot
+        except Exception:
+            return None
+    return snapshot
+
+
+def _load_all_settings() -> Dict[str, str]:
+    """一次性读取 settings 全表，返回 {key: value}。"""
+    snapshot: Dict[str, str] = {}
+    try:
+        db = get_db()
+        cursor = db.execute('SELECT key, value FROM settings')
+        for row in cursor.fetchall():
+            try:
+                snapshot[str(row['key'])] = row['value']
+            except Exception:
+                continue
+    except Exception:
+        return {}
+    return snapshot
+
+
 def get_setting(key: str, default: str = '') -> str:
-    """获取设置值"""
+    """获取设置值
+
+    请求上下文内使用请求级快照，避免逐个键查询造成 N+1（MySQL 下每次往返约 15ms，
+    账号列表序列化曾因此产生 200+ 次查询）。
+    """
+    snapshot = _settings_snapshot_from_g()
+    if snapshot is not None:
+        value = snapshot.get(key)
+        return value if value is not None else default
     db = get_db()
     cursor = db.execute('SELECT value FROM settings WHERE key = ?', (key,))
     row = cursor.fetchone()
@@ -2707,6 +2759,10 @@ def set_setting(key: str, value: str) -> bool:
             VALUES (?, ?, CURRENT_TIMESTAMP)
         ''', (key, value))
         db.commit()
+        # 同步已加载的请求级快照，保证同一请求内读到的仍是最新值
+        snapshot = _settings_snapshot_from_g(create=False)
+        if snapshot is not None:
+            snapshot[key] = value
         if key == 'normal_mail_local_retention_enabled':
             cache_updater = globals().get('set_normal_mail_local_retention_enabled_cache')
             if callable(cache_updater):

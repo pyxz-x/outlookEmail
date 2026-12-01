@@ -1554,7 +1554,9 @@
             initTheme();
             // 初始化 CSRF Token
             await initCSRFToken();
-            await loadAppTimeZoneFromSettings();
+            // 设置项只影响展示开关，不再阻塞分组/账号列表的首次渲染：
+            // 先并行发起设置请求，等首次列表加载结束后再按需重渲染（见下方 settingsRequest 处理）。
+            const settingsRequest = loadAppTimeZoneFromSettings();
             ensureForwardingSettingsUI();
             bindPersistentButtonHandlers();
             document.addEventListener('click', closeAccountActionMenus);
@@ -1648,10 +1650,26 @@
                 }
             }).catch(() => {});
             showCompletedWindowsUpdateNotice();
-            loadGroups();
-            if (typeof loadTags === 'function') {
-                loadTags();
-            }
+            const initialGroupsLoad = loadGroups();
+            const initialTagsLoad = typeof loadTags === 'function' ? loadTags() : Promise.resolve();
+            // 设置只影响展示开关：若返回的开关与首屏使用的默认值不同，等首次加载结束后重渲染一次
+            settingsRequest.then(settings => {
+                if (!settings) {
+                    return;
+                }
+                const displayFlagsChanged = String(settings.show_account_created_at) === 'false'
+                    || String(settings.show_account_sort_order) === 'true'
+                    || String(settings.show_group_id) === 'false';
+                if (!displayFlagsChanged) {
+                    return;
+                }
+                Promise.allSettled([initialGroupsLoad, initialTagsLoad]).then(() => {
+                    loadGroups();
+                    if (typeof loadTags === 'function') {
+                        loadTags();
+                    }
+                });
+            }).catch(() => {});
             initColorPicker();
             initEmailListScroll();
             initAccountListScroll();

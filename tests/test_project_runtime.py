@@ -2586,19 +2586,50 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         self.assertIn("settings.app_timezone = appTimeZone;", settings_js)
         self.assertIn("showToast('时间展示已生效，定时任务重启后生效', 'success');", settings_js)
 
-    def test_frontend_bootstraps_saved_timezone_before_loading_groups(self):
+    def test_frontend_loads_settings_without_blocking_group_rendering(self):
         core_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '01-core.js').read_text(encoding='utf-8')
         oauth_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '06-utils-oauth.js').read_text(encoding='utf-8')
         refresh_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '08-refresh.js').read_text(encoding='utf-8')
 
         self.assertIn('async function loadAppTimeZoneFromSettings()', core_js)
         self.assertIn("fetch('/api/settings'", core_js)
-        self.assertIn('await loadAppTimeZoneFromSettings();', core_js)
-        self.assertLess(core_js.index('await loadAppTimeZoneFromSettings();'), core_js.index('loadGroups();'))
+        # 设置请求先发出，但不再阻塞分组/账号列表的首屏渲染
+        self.assertIn('const settingsRequest = loadAppTimeZoneFromSettings();', core_js)
+        self.assertIn('const initialGroupsLoad = loadGroups();', core_js)
+        self.assertLess(
+            core_js.index('const settingsRequest = loadAppTimeZoneFromSettings();'),
+            core_js.index('const initialGroupsLoad = loadGroups();'),
+        )
+        # 展示开关与首屏默认值不一致时，等首次加载结束后重渲染一次
+        self.assertIn('const displayFlagsChanged =', core_js)
+        self.assertIn('Promise.allSettled([initialGroupsLoad, initialTagsLoad])', core_js)
         self.assertIn('setShowAccountCreatedAt(String(data?.settings?.show_account_created_at) !== \'false\');', core_js)
         self.assertIn('setShowAccountSortOrder(String(data?.settings?.show_account_sort_order) === \'true\');', core_js)
         self.assertIn('const timeZone = getAppTimeZone();', oauth_js)
         self.assertIn('timeZone: getAppTimeZone()', refresh_js)
+
+    def test_frontend_prefetches_first_account_mailbox_and_renders_cache_first(self):
+        core_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '01-core.js').read_text(encoding='utf-8')
+        groups_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '02-groups.js').read_text(encoding='utf-8')
+        emails_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '05-emails.js').read_text(encoding='utf-8')
+
+        # 首屏账号列表渲染完成后异步预取首个账号的邮件列表
+        self.assertIn('prefetchFirstAccountEmails', groups_js)
+        self.assertIn("prefetchFirstAccountEmails(accounts[0] ? accounts[0].email : '');", groups_js)
+        self.assertIn('async function prefetchMailboxEmails(email)', emails_js)
+        self.assertIn('function canPrefetchMailbox(email)', emails_js)
+        self.assertIn('const EMAIL_LIST_PREFETCH_TIMEOUT_MS = 15000;', emails_js)
+        # 预取失败静默、速率与浏览器省流量模式保护
+        self.assertIn("connection.saveData", emails_js)
+        self.assertIn('__outlookDisableMailPrefetch', emails_js)
+        # 命中缓存先渲染，超过间隔的缓存再后台异步刷新；缓存写入时间戳
+        self.assertIn('const EMAIL_LIST_CACHE_BACKGROUND_REFRESH_MS = 20 * 1000;', emails_js)
+        self.assertIn('cached_at: Date.now(),', emails_js)
+        self.assertIn('shouldBackgroundRefreshEmailListCache(cache)', emails_js)
+        self.assertIn('startBackgroundRemoteMailboxSync(email, cacheKey);', emails_js)
+        # 预取走显式 folder，避免把目录汇总写错
+        self.assertIn('const folderForCache = options.folder || currentFolder;', emails_js)
+        self.assertIn('setShowAccountCreatedAt', core_js)
 
     def test_webdav_backup_settings_ui_is_present(self):
         settings_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
@@ -3437,6 +3468,71 @@ class SchedulerTimezoneMigrationTests(unittest.TestCase):
 
         self.assertEqual(scheduler.shutdown_calls, 1)
         self.assertFalse(scheduler.started)
+
+
+
+class SettingsSnapshotTests(unittest.TestCase):
+    """设置快照：同一请求内只读一次 settings 全表，写入后立即可见。"""
+
+    def setUp(self):
+        self.app = web_outlook_app.app
+        self.app.config['TESTING'] = True
+        with self.app.app_context():
+            web_outlook_app.init_db()
+
+    def test_get_setting_reads_settings_table_once_per_request(self):
+        real_loader = web_outlook_app._load_all_settings
+        real_get_db = web_outlook_app.get_db
+        loader_calls = []
+        db_calls = []
+
+        def counting_loader():
+            loader_calls.append(1)
+            return real_loader()
+
+        def counting_get_db():
+            db_calls.append(1)
+            return real_get_db()
+
+        with self.app.test_request_context('/'):
+            with patch.object(web_outlook_app, '_load_all_settings', counting_loader), \
+                 patch.object(web_outlook_app, 'get_db', counting_get_db):
+                values = [
+                    web_outlook_app.get_setting('refresh_token_expires_within_days', '7')
+                    for _ in range(5)
+                ]
+
+        # 5 次读取只触发 1 次全表载入 + 1 次取连接，彻底消除逐键查询的 N+1
+        self.assertEqual(len(loader_calls), 1)
+        self.assertEqual(len(db_calls), 1)
+        self.assertEqual(len(values), 5)
+        self.assertTrue(all(value == values[0] for value in values))
+
+    def test_get_setting_outside_request_context_uses_single_key_query(self):
+        real_loader = web_outlook_app._load_all_settings
+        loader_calls = []
+
+        def counting_loader():
+            loader_calls.append(1)
+            return real_loader()
+
+        with self.app.app_context():
+            with patch.object(web_outlook_app, '_load_all_settings', counting_loader):
+                value = web_outlook_app.get_setting('__missing_settings_key__', 'fallback')
+
+        self.assertEqual(value, 'fallback')
+        self.assertEqual(loader_calls, [])
+
+    def test_set_setting_refreshes_request_snapshot(self):
+        probe_key = '__settings_snapshot_probe__'
+        with self.app.test_request_context('/'):
+            try:
+                web_outlook_app.set_setting(probe_key, 'snapshot-value')
+                self.assertEqual(web_outlook_app.get_setting(probe_key), 'snapshot-value')
+            finally:
+                db = web_outlook_app.get_db()
+                db.execute('DELETE FROM settings WHERE key = ?', (probe_key,))
+                db.commit()
 
 
 if __name__ == '__main__':

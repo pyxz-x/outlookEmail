@@ -758,6 +758,18 @@ python scripts/migrate_to_mysql.py --recreate
 
 兼容说明：SQLite 方言在运行时被翻译为 MySQL，包括 `INSERT OR IGNORE/REPLACE`、`ON CONFLICT ... DO UPDATE`、`datetime()` / `strftime()` / `julianday()`、`PRAGMA` 元数据查询等；MySQL 5.7 不支持函数索引与部分索引，`idx_cloudflare_channels_name_lower`、`idx_cloudflare_channels_single_default` 两个索引会被自动跳过（功能不受影响）。
 
+运行单元测试时请显式指定 SQLite 后端，否则测试进程会继承 `.env.local` 里的 `DB_BACKEND=mysql`，连到 MySQL 并因测试之间缺少数据隔离而大量失败：
+
+```bash
+# 只跑部分模块
+DB_BACKEND=sqlite python -m unittest tests.test_project_runtime tests.test_db_compat
+
+# 跑全部测试（bash）
+DB_BACKEND=sqlite python -m unittest $(ls tests/test_*.py | sed 's#/#.#;s#\.py$##')
+```
+
+少数测试模块依赖 `pytest`，未安装时会出现导入错误，属既有情况。
+
 ## 📝 依赖说明
 
 ```txt

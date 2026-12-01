@@ -9,6 +9,11 @@
         const backgroundMailboxSyncs = new Map();
         const pendingNewMailSyncs = new Map();
         const BACKGROUND_MAIL_ERROR_MODAL_COOLDOWN_MS = 5 * 60 * 1000;
+        // 缓存超过该间隔后，点击账号会「先渲染缓存、再后台异步刷新」
+        const EMAIL_LIST_CACHE_BACKGROUND_REFRESH_MS = 20 * 1000;
+        // 首屏账号列表渲染完成后，异步预取首个账号的邮件列表（点击即可秒开）
+        const EMAIL_LIST_PREFETCH_TIMEOUT_MS = 15000;
+        const prefetchedMailboxAccounts = new Set();
         let lastBackgroundMailErrorModal = { key: '', shownAt: 0 };
         const normalDetailIframeResizeResources = { timers: [], observer: null };
         const fullscreenIframeResizeResources = { timers: [], observer: null };
@@ -439,6 +444,8 @@
             const emails = Array.isArray(data.emails) ? data.emails : [];
             const disableLoadMore = options.disableLoadMore === true;
             const folderSummaries = options.folderSummaries || data.folder_summaries;
+            // 预取场景缓存的是非当前文件夹时，必须按传入的 folder 判断，避免写入错误的目录汇总
+            const folderForCache = options.folder || currentFolder;
             emailListCache[cacheKey] = {
                 emails,
                 has_more: disableLoadMore ? false : data.has_more === true,
@@ -448,7 +455,8 @@
                 derived_from: null,
                 local_retention: data.local_retention === true,
                 local_retention_count: Number(data.count) || emails.length,
-                folder_summaries: currentFolder === 'all'
+                cached_at: Date.now(),
+                folder_summaries: folderForCache === 'all'
                     ? normalizeFolderSummaries(folderSummaries)
                     : undefined
             };
@@ -758,6 +766,79 @@
             backgroundMailboxSyncs.set(syncKey, syncPromise);
         }
 
+        function shouldBackgroundRefreshEmailListCache(cache) {
+            const cachedAt = Number(cache?.cached_at) || 0;
+            if (!cachedAt) {
+                // 没有时间戳的缓存（如从“全部”派生的文件夹缓存）保持原有行为，不自动刷新
+                return false;
+            }
+            return (Date.now() - cachedAt) >= EMAIL_LIST_CACHE_BACKGROUND_REFRESH_MS;
+        }
+
+        function canPrefetchMailbox(email) {
+            const normalized = String(email || '').trim();
+            if (!normalized || prefetchedMailboxAccounts.has(normalized)) {
+                return false;
+            }
+            if (currentAccount || isTempEmailGroup) {
+                return false;
+            }
+            return !emailListCache[`${normalized}_all`];
+        }
+
+        // 预取单个账号的「全部邮件」列表：命中后点击账号可直接从缓存渲染，不再等待 Microsoft 网络往返。
+        // 失败一律静默（真正打开该账号时会走正常的错误提示），同一账号只预取一次。
+        async function prefetchMailboxEmails(email) {
+            const normalized = String(email || '').trim();
+            if (!canPrefetchMailbox(normalized)) {
+                return false;
+            }
+            prefetchedMailboxAccounts.add(normalized);
+            const cacheKey = `${normalized}_all`;
+            const method = getRemoteMailboxMethodFallback();
+            try {
+                const response = await fetchWithTimeout(
+                    buildEmailListRequestUrl(normalized, { method, folder: 'all', skip: 0, top: 20 }),
+                    {
+                        timeoutMs: EMAIL_LIST_PREFETCH_TIMEOUT_MS,
+                        timeoutMessage: '预取邮件超时'
+                    }
+                );
+                const data = await response.json().catch(() => null);
+                if (!response.ok || !data || data.success !== true) {
+                    return false;
+                }
+                if (currentAccount === normalized || emailListCache[cacheKey]) {
+                    return false;
+                }
+                const { method: resolvedMethod, remoteMethod, methodLabel, disableLoadMore } =
+                    getEmailListMethodMetadata(data, { method });
+                cacheEmailListResponse(cacheKey, data, resolvedMethod, methodLabel, {
+                    disableLoadMore,
+                    remoteMethod,
+                    folder: 'all'
+                });
+                return true;
+            } catch (error) {
+                return false;
+            }
+        }
+
+        function prefetchFirstAccountEmails(email) {
+            if (typeof window !== 'undefined' && window.__outlookDisableMailPrefetch) {
+                return;
+            }
+            const connection = typeof navigator !== 'undefined' ? navigator.connection : null;
+            if (connection && connection.saveData) {
+                // 用户开启了省流量模式时不预取
+                return;
+            }
+            if (!canPrefetchMailbox(email)) {
+                return;
+            }
+            prefetchMailboxEmails(email);
+        }
+
         // 加载邮件列表
         async function loadEmails(email, forceRefresh = false) {
             const container = document.getElementById('emailList');
@@ -772,7 +853,11 @@
             const cacheKey = `${email}_${currentFolder}`;
             const cache = !forceRefresh ? getEmailListCacheEntry(email, currentFolder) : null;
             if (cache) {
+                // 先用缓存立即渲染（“秒开”），超过刷新间隔的缓存再在后台异步同步，兼顾速度与新鲜度
                 applyEmailListCache(cache, { scheduleLoadCheck: false });
+                if (isNormalMailboxListRequest() && shouldBackgroundRefreshEmailListCache(cache)) {
+                    startBackgroundRemoteMailboxSync(email, cacheKey);
+                }
                 return;
             }
 

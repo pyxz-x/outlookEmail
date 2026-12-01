@@ -26,12 +26,14 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 - 「Outlook邮箱授权」弹窗新增「全选所有」按钮，可按当前搜索词与授权状态一次性选中全部邮箱（跨页），再次点击取消全选；列表接口新增 `ids_only` 参数用于一次返回筛选结果的全部 id。
 - 「Outlook邮箱授权」弹窗的每个邮箱行新增「自动授权」按钮：调用本机浏览器打开新窗口，自动输入该账号的邮箱与密码完成 Microsoft 授权，遇到验证码或二次验证时可在保留的窗口中手动完成；新增 `engine=browser` 授权引擎与 Playwright 依赖（缺失时给出安装提示）。
 - 新增 MySQL / MariaDB 数据库支持：设置 `DB_BACKEND=mysql` 与 `MYSQL_*`（或 `DATABASE_URL`）即可切换，默认仍使用 SQLite；新增 `outlook_web/db_compat.py` 在运行时把 SQLite 方言翻译为 MySQL，`scripts/migrate_to_mysql.py` 负责按 SQLite 结构建表并迁移数据；补充 `.env.example` 与 `pymysql` 依赖。
+- 新增请求级设置快照：同一个 HTTP 请求内只读取一次 `settings` 全表，账号列表序列化与设置接口不再逐个键查询（MySQL 高延迟场景下 `/api/accounts` 的查询数由 210 次降到 10 次、`/api/settings` 由 67 次降到 2 次）；非请求上下文（脚本、后台任务）仍走单键查询。
 
 ### Changed
 - 移除导航栏的版本标签，版本更新改为通过「版本更新」提示弹窗处理。
 - 移除账号列表工具栏的「排序」控件，账号列表沿用已保存的排序偏好。
 - 账号与邮件批量操作栏移除「已选 N 项」统计，操作按钮改为紧凑左对齐排列，选中数量仍可通过按钮上的计数与全选按钮状态判断。
 - 移除设置页「普通邮箱本地保留」区块（开关、存储统计、刷新统计与清理缓存按钮），并移除邮件列表加载时显示的「本地存储未启用」状态提示；后端能力与默认关闭语义保留，统计与清理接口仍可调用。
+- 前端首屏初始化改为并行：设置与 CSRF 同时请求，不再等待设置返回才开始加载分组与标签；邮件列表命中缓存时立即渲染（缓存超过 20 秒再后台异步刷新），账号列表渲染完成后自动预取首个账号的邮箱列表（可用 `window.__outlookDisableMailPrefetch` 或浏览器省流模式关闭）。
 
 ### Fixed
 - 修复极简皮肤下分组列表的编辑／删除按钮覆盖在分组名称上的问题。
