@@ -2022,6 +2022,42 @@ UPLOAD_ACCOUNTS_API_DEFAULT_PAGE_SIZE = 20
 UPLOAD_ACCOUNTS_MAX_PAGE_SIZE = 1000
 
 
+def build_upload_accounts_filter(keyword: str = '', auth_status: str = 'all') -> tuple:
+    """构建 outlook_upload_accounts 的 WHERE 子句与参数。
+
+    分页查询与「全选所有」共用同一套筛选逻辑，避免两处规则不一致。
+    """
+    normalized_keyword = (keyword or '').strip()
+    normalized_auth_status = str(auth_status or 'all').strip().lower()
+    if normalized_auth_status not in {'authorized', 'unauthorized'}:
+        normalized_auth_status = 'all'
+
+    clauses: List[str] = []
+    params: List[Any] = []
+    if normalized_keyword:
+        clauses.append('(email LIKE ? OR remark LIKE ?)')
+        like = f'%{normalized_keyword}%'
+        params.extend([like, like])
+    if normalized_auth_status == 'authorized':
+        clauses.append('is_authorized = 1')
+    elif normalized_auth_status == 'unauthorized':
+        clauses.append('COALESCE(is_authorized, 0) = 0')
+
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ''
+    return where_sql, params
+
+
+def query_upload_account_ids(keyword: str = '', auth_status: str = 'all') -> List[int]:
+    """按筛选条件返回全部匹配的上传账号 id（不分页），用于「全选所有邮箱」。"""
+    where_sql, params = build_upload_accounts_filter(keyword, auth_status)
+    db = get_db()
+    rows = db.execute(
+        f'SELECT id FROM outlook_upload_accounts {where_sql} ORDER BY id DESC',
+        tuple(params),
+    ).fetchall()
+    return [int(row['id']) for row in rows]
+
+
 def query_upload_accounts_page(page: int = 1,
                                page_size: int = UPLOAD_ACCOUNTS_API_DEFAULT_PAGE_SIZE,
                                keyword: str = '', auth_status: str = 'all') -> Dict[str, Any]:
@@ -2046,23 +2082,7 @@ def query_upload_accounts_page(page: int = 1,
         safe_page_size = UPLOAD_ACCOUNTS_API_DEFAULT_PAGE_SIZE
     safe_page_size = min(max(1, safe_page_size), UPLOAD_ACCOUNTS_MAX_PAGE_SIZE)
 
-    normalized_keyword = (keyword or '').strip()
-    normalized_auth_status = str(auth_status or 'all').strip().lower()
-    if normalized_auth_status not in {'authorized', 'unauthorized'}:
-        normalized_auth_status = 'all'
-
-    clauses: List[str] = []
-    params: List[Any] = []
-    if normalized_keyword:
-        clauses.append('(email LIKE ? OR remark LIKE ?)')
-        like = f'%{normalized_keyword}%'
-        params.extend([like, like])
-    if normalized_auth_status == 'authorized':
-        clauses.append('is_authorized = 1')
-    elif normalized_auth_status == 'unauthorized':
-        clauses.append('COALESCE(is_authorized, 0) = 0')
-
-    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ''
+    where_sql, params = build_upload_accounts_filter(keyword, auth_status)
 
     db = get_db()
     total = db.execute(

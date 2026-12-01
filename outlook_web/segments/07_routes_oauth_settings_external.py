@@ -1571,15 +1571,23 @@ def api_external_upload_outlook():
 @app.route('/api/outlook-upload-accounts', methods=['GET'])
 @login_required
 def api_list_outlook_upload_accounts():
-    """分页查询外部上传的 Outlook 账号，供前端弹框表格展示。"""
+    """分页查询外部上传的 Outlook 账号，供前端弹框表格展示。
+
+    传 ids_only=1 时不返回分页数据，只按当前筛选条件返回全部账号 id，
+    供前端「全选所有邮箱」一次性获取跨页选择结果。
+    """
+    keyword = str(request.args.get('keyword', '') or '').strip()
+    auth_status = str(request.args.get('auth_status', 'all') or 'all').strip().lower()
+    ids_only = str(request.args.get('ids_only', '') or '').strip().lower()
+    if ids_only in {'1', 'true', 'yes'}:
+        ids = query_upload_account_ids(keyword=keyword, auth_status=auth_status)
+        return jsonify({'success': True, 'ids': ids, 'total': len(ids)})
     page = parse_non_negative_int(request.args.get('page', 1), 1) or 1
     page_size = parse_non_negative_int(
         request.args.get('page_size', UPLOAD_ACCOUNTS_API_DEFAULT_PAGE_SIZE),
         UPLOAD_ACCOUNTS_API_DEFAULT_PAGE_SIZE,
         UPLOAD_ACCOUNTS_MAX_PAGE_SIZE,
     )
-    keyword = str(request.args.get('keyword', '') or '').strip()
-    auth_status = str(request.args.get('auth_status', 'all') or 'all').strip().lower()
     result = query_upload_accounts_page(
         page=page,
         page_size=page_size,

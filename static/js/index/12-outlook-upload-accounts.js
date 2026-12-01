@@ -125,6 +125,17 @@
                     ? `批量删除 (${selectedIds.length})`
                     : '批量删除';
             }
+            const selectAllBtn = document.getElementById('batchSelectAllUploadAccountsBtn');
+            if (selectAllBtn && selectAllBtn.dataset.loading !== 'true') {
+                const total = Number(uploadAccountsState.total) || 0;
+                const allSelected = total > 0 && uploadAccountsState.selectedIds.size >= total;
+                selectAllBtn.disabled = total === 0
+                    || graphAuthState.running
+                    || uploadAccountsState.batchAuthRunning;
+                selectAllBtn.textContent = allSelected
+                    ? `取消全选所有 (${total})`
+                    : `全选所有 (${total})`;
+            }
 
             visibleCheckboxes.forEach(cb => {
                 const id = normalizeUploadAccountId(cb.value);
@@ -169,6 +180,48 @@
         function clearUploadAccountSelection() {
             uploadAccountsState.selectedIds.clear();
             syncUploadAccountSelectionUi();
+        }
+
+        async function selectAllUploadAccounts() {
+            const btn = document.getElementById('batchSelectAllUploadAccountsBtn');
+            if (!btn || uploadAccountsState.loading) return;
+            const total = Number(uploadAccountsState.total) || 0;
+            // 当前筛选结果已全部选中时，再次点击视为取消全选
+            if (total > 0 && uploadAccountsState.selectedIds.size >= total) {
+                uploadAccountsState.selectedIds.clear();
+                syncUploadAccountSelectionUi();
+                showToast('已取消全选');
+                return;
+            }
+            if (btn.dataset.loading === 'true') return;
+            btn.dataset.loading = 'true';
+            btn.disabled = true;
+            btn.textContent = '正在全选...';
+            try {
+                const params = new URLSearchParams({
+                    ids_only: '1',
+                    auth_status: uploadAccountsState.authStatus,
+                });
+                if (uploadAccountsState.keyword) {
+                    params.set('keyword', uploadAccountsState.keyword);
+                }
+                const response = await fetch(`/api/outlook-upload-accounts?${params.toString()}`);
+                const data = await response.json();
+                if (!data.success) {
+                    handleApiError(data, '全选所有邮箱失败');
+                    return;
+                }
+                const ids = (Array.isArray(data.ids) ? data.ids : [])
+                    .map(normalizeUploadAccountId)
+                    .filter(Boolean);
+                uploadAccountsState.selectedIds = new Set(ids);
+                showToast(ids.length ? `已全选 ${ids.length} 个邮箱` : '当前筛选条件下没有可选择的邮箱');
+            } catch (error) {
+                showToast('全选所有邮箱失败: ' + error.message, 'error');
+            } finally {
+                btn.dataset.loading = 'false';
+                syncUploadAccountSelectionUi();
+            }
         }
 
         function renderAddUploadAccountTagOptions(selectedIds = []) {
@@ -516,6 +569,8 @@
                 if (requestSequence === uploadAccountsState.requestSequence) {
                     uploadAccountsState.loading = false;
                     syncUploadAccountsPagination();
+                    // 列表加载完成后再同步一次批量按钮状态：加载过程中「全选所有」是禁用的
+                    syncUploadAccountSelectionUi();
                 }
             }
         }

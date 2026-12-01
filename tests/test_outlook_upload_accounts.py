@@ -662,6 +662,39 @@ class OutlookUploadRouteTests(unittest.TestCase):
         self.assertEqual(clamped_payload['page'], 1)
         self.assertEqual(clamped_payload['page_size'], 1000)
 
+    def test_list_upload_accounts_ids_only_returns_all_filtered_ids(self):
+        with self.app.app_context():
+            db = web_outlook_app.get_db()
+            web_outlook_app.add_upload_account('idsonly-pending@outlook.com', 'p1')
+            authorized = web_outlook_app.add_upload_account(
+                'idsonly-authorized@outlook.com', 'p2'
+            )
+            db.execute(
+                'UPDATE outlook_upload_accounts SET is_authorized = 1 WHERE id = ?',
+                (authorized['id'],),
+            )
+            db.commit()
+        self._login()
+
+        response = self.client.get(
+            '/api/outlook-upload-accounts?ids_only=1&auth_status=unauthorized'
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertTrue(payload['success'])
+        self.assertIn('ids', payload)
+        self.assertEqual(payload['total'], len(payload['ids']))
+        self.assertTrue(all(isinstance(item, int) for item in payload['ids']))
+        self.assertNotIn(authorized['id'], payload['ids'])
+        self.assertNotIn('items', payload)
+
+        keyword_response = self.client.get(
+            '/api/outlook-upload-accounts?ids_only=1&keyword=idsonly-pending'
+        )
+        keyword_payload = keyword_response.get_json()
+        self.assertTrue(keyword_payload['success'])
+        self.assertEqual(keyword_payload['total'], 1)
+
     def test_bulk_upload_reports_counts(self):
         response = self.client.post(
             '/api/external/outlook/upload',
@@ -692,6 +725,15 @@ class OutlookUploadRouteTests(unittest.TestCase):
 
 
 class OutlookUploadFrontendStructureTests(unittest.TestCase):
+    def test_batch_bar_exposes_select_all_upload_accounts_button(self):
+        html = (ROOT_DIR / 'templates' / 'partials' / 'index' / 'dialogs-management.html').read_text(encoding='utf-8')
+        js = (ROOT_DIR / 'static' / 'js' / 'index' / '12-outlook-upload-accounts.js').read_text(encoding='utf-8')
+
+        self.assertIn('id="batchSelectAllUploadAccountsBtn"', html)
+        self.assertIn('onclick="selectAllUploadAccounts()"', html)
+        self.assertIn('async function selectAllUploadAccounts()', js)
+        self.assertIn("ids_only: '1'", js)
+        self.assertIn('uploadAccountsState.selectedIds = new Set(ids);', js)
     def test_upload_accounts_table_does_not_show_id_column(self):
         html = (ROOT_DIR / 'templates' / 'partials' / 'index' / 'dialogs-management.html').read_text(encoding='utf-8')
         js = (ROOT_DIR / 'static' / 'js' / 'index' / '12-outlook-upload-accounts.js').read_text(encoding='utf-8')
