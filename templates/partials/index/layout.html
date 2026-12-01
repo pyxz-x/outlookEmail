@@ -259,35 +259,23 @@
             </div>
             <!-- 批量操作栏 -->
             <div id="batchActionBar" class="batch-action-bar">
-                <div class="batch-action-bar__summary">
-                    <span id="selectedCount" class="batch-selection-count">已选 0 项</span>
-                </div>
                 <div class="batch-action-bar__controls">
-                    <div class="batch-action-group">
-                        <button class="batch-btn batch-btn-secondary" id="accountSelectAllBtn" onclick="toggleSelectAllAccounts()">全选</button>
-                        <button class="batch-btn batch-btn-secondary" onclick="clearAccountSelection()">清空</button>
-                    </div>
-                    <div class="batch-action-group batch-action-group--accent">
-                        <button class="batch-btn batch-btn-primary" id="batchRefreshTokensBtn" onclick="refreshSelectedAccounts()">刷新 Token</button>
-                        <button class="batch-btn batch-btn-accent" id="batchOutlookAutoAuthBtn" onclick="queueSelectedAccountsForOutlookAutoAuth()">加入自动授权</button>
-                        <button class="batch-btn batch-btn-accent" id="batchCopyEmailsBtn" onclick="copySelectedAccountsWithAliases()">复制邮箱+别名</button>
-                        <button class="batch-btn batch-btn-accent" id="batchExportAccountsBtn" onclick="exportSelectedAccounts()">导出</button>
-
-                        <!-- 转发和代理组 -->
-                        <span class="batch-btn-divider"></span>
-                        <button class="batch-btn batch-btn-info" id="batchProxyBtn" onclick="showBatchProxyModal()">代理</button>
-                        
-                        <!-- 分类和移动组 -->
-                        <span class="batch-btn-divider"></span>
-                        <button class="batch-btn batch-btn-neutral" id="batchMoveGroupBtn" onclick="showBatchMoveGroupModal()">移动</button>
-                        <button class="batch-btn batch-btn-neutral" id="batchAddTagBtn" onclick="showBatchTagModal('add')">标签+</button>
-                        <button class="batch-btn batch-btn-neutral" id="batchRemoveTagBtn" onclick="showBatchTagModal('remove')">标签-</button>
-                        
-                        <span class="batch-btn-divider"></span>
-                        <button class="batch-btn batch-btn-neutral" id="batchEnableAccountsBtn" onclick="updateStatusForSelectedAccounts('active')">启用账号</button>
-                        <button class="batch-btn batch-btn-neutral" id="batchDisableAccountsBtn" onclick="updateStatusForSelectedAccounts('inactive')">停用账号</button>
-                        <button class="batch-btn batch-btn-danger" id="batchDeleteAccountsBtn" onclick="deleteSelectedAccounts()">删除</button>
-                    </div>
+                    <button class="batch-btn batch-btn-secondary" id="accountSelectAllBtn" onclick="toggleSelectAllAccounts()">全选</button>
+                    <button class="batch-btn batch-btn-secondary" onclick="clearAccountSelection()">清空</button>
+                    <span class="batch-btn-divider"></span>
+                    <button class="batch-btn batch-btn-primary" id="batchRefreshTokensBtn" onclick="refreshSelectedAccounts()">刷新 Token</button>
+                    <button class="batch-btn batch-btn-accent" id="batchOutlookAutoAuthBtn" onclick="queueSelectedAccountsForOutlookAutoAuth()">加入自动授权</button>
+                    <button class="batch-btn batch-btn-accent" id="batchCopyEmailsBtn" onclick="copySelectedAccountsWithAliases()">复制邮箱+别名</button>
+                    <button class="batch-btn batch-btn-accent" id="batchExportAccountsBtn" onclick="exportSelectedAccounts()">导出</button>
+                    <span class="batch-btn-divider"></span>
+                    <button class="batch-btn batch-btn-info" id="batchProxyBtn" onclick="showBatchProxyModal()">代理</button>
+                    <button class="batch-btn batch-btn-neutral" id="batchMoveGroupBtn" onclick="showBatchMoveGroupModal()">移动</button>
+                    <button class="batch-btn batch-btn-neutral" id="batchAddTagBtn" onclick="showBatchTagModal('add')">标签+</button>
+                    <button class="batch-btn batch-btn-neutral" id="batchRemoveTagBtn" onclick="showBatchTagModal('remove')">标签-</button>
+                    <span class="batch-btn-divider"></span>
+                    <button class="batch-btn batch-btn-neutral" id="batchEnableAccountsBtn" onclick="updateStatusForSelectedAccounts('active')">启用账号</button>
+                    <button class="batch-btn batch-btn-neutral" id="batchDisableAccountsBtn" onclick="updateStatusForSelectedAccounts('inactive')">停用账号</button>
+                    <button class="batch-btn batch-btn-danger" id="batchDeleteAccountsBtn" onclick="deleteSelectedAccounts()">删除</button>
                 </div>
             </div>
         </div>
@@ -360,14 +348,9 @@
                 </div>
                 <!-- Email Batch Action Bar -->
                 <div id="emailBatchActionBar" class="batch-action-bar">
-                    <div class="batch-action-bar__summary">
-                        <span id="emailSelectedCount" class="batch-selection-count">已选 0 项</span>
-                    </div>
                     <div class="batch-action-bar__controls">
-                        <div class="batch-action-group">
-                            <button class="batch-btn batch-btn-secondary" id="emailSelectAllBtn" onclick="toggleSelectAllEmails()">全选</button>
-                            <button class="batch-btn batch-btn-secondary" onclick="clearEmailSelection()">清空选择</button>
-                        </div>
+                        <button class="batch-btn batch-btn-secondary" id="emailSelectAllBtn" onclick="toggleSelectAllEmails()">全选</button>
+                        <button class="batch-btn batch-btn-secondary" onclick="clearEmailSelection()">清空选择</button>
                         <button class="batch-btn batch-btn-primary" id="batchMarkReadBtn" onclick="markSelectedEmailsAsRead()">
                             设为已读
                         </button>

@@ -29,6 +29,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 ### Changed
 - 移除导航栏的版本标签，版本更新改为通过「版本更新」提示弹窗处理。
 - 移除账号列表工具栏的「排序」控件，账号列表沿用已保存的排序偏好。
+- 账号与邮件批量操作栏移除「已选 N 项」统计，操作按钮改为紧凑左对齐排列，选中数量仍可通过按钮上的计数与全选按钮状态判断。
 
 ### Fixed
 - 修复极简皮肤下分组列表的编辑／删除按钮覆盖在分组名称上的问题。

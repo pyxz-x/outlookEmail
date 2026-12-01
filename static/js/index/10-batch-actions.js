@@ -226,7 +226,6 @@
             const checked = Array.from(document.querySelectorAll('.account-select-checkbox:checked'));
             const allCheckboxes = document.querySelectorAll('#accountList .account-select-checkbox');
             const bar = document.getElementById('batchActionBar');
-            const countSpan = document.getElementById('selectedCount');
             const selectAllBtn = document.getElementById('accountSelectAllBtn');
             const batchRefreshBtn = document.getElementById('batchRefreshTokensBtn');
             const batchOutlookAutoAuthBtn = document.getElementById('batchOutlookAutoAuthBtn');
@@ -250,9 +249,6 @@
             const loadedAccountCount = allCheckboxes.length;
             const totalAccountCount = Number(accountPaginationState?.total) || loadedAccountCount;
             const isPartialPageLoaded = !isTempContext && totalAccountCount > loadedAccountCount;
-            const loadedScopeSuffix = isPartialPageLoaded
-                ? `（已加载 ${loadedAccountCount}/${totalAccountCount}）`
-                : '';
 
             if (batchRefreshBtn) batchRefreshBtn.style.display = isTempContext ? 'none' : 'inline-flex';
             if (batchOutlookAutoAuthBtn) batchOutlookAutoAuthBtn.style.display = isTempContext ? 'none' : 'inline-flex';
@@ -283,11 +279,6 @@
             if (checked.length > 0) {
                 bar.style.display = 'flex';
                 panel?.classList.add('batch-toolbar-active');
-                countSpan.textContent = isTempContext
-                    ? `已选 ${checked.length} 项`
-                    : (refreshableChecked.length > 0 && refreshableChecked.length !== checked.length
-                    ? `已选 ${checked.length} 项，可刷新 ${refreshableChecked.length} 项${loadedScopeSuffix}`
-                    : `已选 ${checked.length} 项${loadedScopeSuffix}`);
                 if (batchRefreshBtn) {
                     const isRefreshing = batchRefreshBtn.dataset.loading === 'true';
                     batchRefreshBtn.disabled = refreshableChecked.length === 0 || isRefreshing;

@@ -658,11 +658,6 @@
                 align-items: stretch;
             }
 
-            .batch-action-bar__summary {
-                width: 100%;
-                justify-content: center;
-            }
-
             .batch-action-bar__controls {
                 width: 100%;
                 justify-content: stretch;

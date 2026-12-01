@@ -1374,7 +1374,6 @@
             if (selectedEmailIds.size > 0) {
                 bar.style.display = 'flex';
                 panel?.classList.add('batch-toolbar-active');
-                document.getElementById('emailSelectedCount').textContent = `已选 ${selectedEmailIds.size} 项`;
                 if (selectAllBtn) {
                     selectAllBtn.textContent = currentEmails.length > 0 && selectedEmailIds.size === currentEmails.length
                         ? '取消全选'
