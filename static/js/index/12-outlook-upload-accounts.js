@@ -461,6 +461,7 @@
                         || graphAuthState.running
                         || uploadAccountsState.batchAuthRunning;
                     const authBtn = `<button class="btn btn-sm btn-primary" type="button" style="width: 80px;" ${editDisabled ? 'disabled' : ''} data-graph-auth-account-id="${escapeHtml(String(itemId))}" data-graph-auth-email="${escapeHtml(itemEmail)}" data-graph-auth-password-length="${escapeHtml(String(item.password_length || 0))}">${authBtnLabel}</button>`;
+                    const browserAuthBtn = `<button class="btn btn-sm btn-secondary" type="button" title="打开本机浏览器并自动填写邮箱密码" ${editDisabled ? 'disabled' : ''} data-browser-auth-account-id="${escapeHtml(String(itemId))}" data-browser-auth-email="${escapeHtml(itemEmail)}" data-browser-auth-password-length="${escapeHtml(String(item.password_length || 0))}">自动授权</button>`;
                     const editBtn = `<button class="btn btn-sm btn-secondary" type="button" ${editDisabled ? 'disabled' : ''} onclick="enterRowEditMode(${escapeHtml(String(itemId))}, '${escapeHtml(itemEmail)}', '${escapeHtml(itemRemark)}')">修改</button>`;
                     const deleteBtn = `<button class="btn btn-sm btn-danger" type="button" ${editDisabled ? 'disabled' : ''} data-delete-account-id="${escapeHtml(String(itemId))}" data-delete-account-email="${escapeHtml(itemEmail)}">删除</button>`;
                     return `
@@ -473,7 +474,7 @@
                             <td class="upload-accounts-cell-mono">${formatUploadAccountProxy(item.proxy_url)}</td>
                             <td>${escapeHtml(itemRemark)}</td>
                             <td>${escapeHtml(itemCreatedAt)}</td>
-                            <td>${authBtn}${editBtn}${deleteBtn}</td>
+                            <td>${authBtn}${browserAuthBtn}${editBtn}${deleteBtn}</td>
                         </tr>
                     `;
                 }
@@ -856,7 +857,7 @@
         }
 
         function setUploadAuthButtonsDisabled(disabled) {
-            document.querySelectorAll('#uploadAccountsTableBody [data-graph-auth-account-id]').forEach(btn => {
+            document.querySelectorAll('#uploadAccountsTableBody [data-graph-auth-account-id], #uploadAccountsTableBody [data-browser-auth-account-id]').forEach(btn => {
                 btn.disabled = disabled;
             });
             syncUploadAccountSelectionUi();
@@ -907,6 +908,7 @@
 
         async function startGraphAuthForAccount(accountId, email, passwordLength, options = {}) {
             const fromBatch = !!options.fromBatch;
+            const engine = options.engine === 'browser' ? 'browser' : 'http';
             if (graphAuthState.running) {
                 showToast('正在授权中，请等待当前任务完成', 'warning');
                 return;
@@ -955,6 +957,9 @@
                 appendGraphAuthLog('邮箱: ' + email);
                 appendGraphAuthLog('密码: ' + '*'.repeat(Math.max(6, graphAuthState.secretLength)));
                 appendGraphAuthLog('授权模式: ' + authModeLabel);
+                if (engine === 'browser') {
+                    appendGraphAuthLog('授权方式: 本机浏览器自动填写（将打开新窗口）');
+                }
                 appendGraphAuthLog('');
                 appendGraphAuthLog('正在创建授权任务...');
                 appendGraphAuthLog('');
@@ -966,7 +971,8 @@
                     },
                     body: JSON.stringify({
                         account_id: accountId,
-                        mode: authMode
+                        mode: authMode,
+                        engine: engine
                     })
                 });
 
@@ -979,6 +985,9 @@
                 }
 
                 appendGraphAuthLog('授权任务已创建，等待后端日志...');
+                if (engine === 'browser') {
+                    appendGraphAuthLog('正在启动本机浏览器，将在新窗口中自动输入账号密码；如出现验证码或两步验证，请在该窗口中手动完成。');
+                }
                 graphAuthState.eventSource = new EventSource(data.stream_url);
                 graphAuthState.eventSource.onmessage = (event) => {
                     let payload;
@@ -1050,6 +1059,25 @@
                 Number(button.dataset.graphAuthAccountId),
                 button.dataset.graphAuthEmail || '',
                 Number(button.dataset.graphAuthPasswordLength) || 0
+            );
+        });
+
+        document.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-browser-auth-account-id]');
+            if (!button) return;
+            if (uploadAccountsState.batchAuthRunning) {
+                showToast('批量授权进行中，请等待完成', 'warning');
+                return;
+            }
+            if (graphAuthState.running) {
+                showToast('正在授权中，请等待当前任务完成', 'warning');
+                return;
+            }
+            startGraphAuthForAccount(
+                Number(button.dataset.browserAuthAccountId),
+                button.dataset.browserAuthEmail || '',
+                Number(button.dataset.browserAuthPasswordLength) || 0,
+                { engine: 'browser' }
             );
         });
 

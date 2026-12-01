@@ -805,7 +805,8 @@ class OutlookUploadFrontendStructureTests(unittest.TestCase):
 
         self.assertIn('min-height: 410px;', table_wrap_css)
         self.assertIn('table-layout: fixed;', table_css)
-        self.assertIn('min-width: 1092px;', table_css)
+        # 操作列新增「自动授权」按钮后表格最小宽度由 1092px 调整为 1182px
+        self.assertIn('min-width: 1182px;', table_css)
 
     def test_upload_accounts_page_size_options_match_account_list(self):
         html = (ROOT_DIR / 'templates' / 'partials' / 'index' / 'dialogs-management.html').read_text(encoding='utf-8')

@@ -24,6 +24,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 ### Added
 - 邮箱列表与账号列表工具栏新增常显的「全选」按钮，支持一键全选或取消全选当前列表。
 - 「Outlook邮箱授权」弹窗新增「全选所有」按钮，可按当前搜索词与授权状态一次性选中全部邮箱（跨页），再次点击取消全选；列表接口新增 `ids_only` 参数用于一次返回筛选结果的全部 id。
+- 「Outlook邮箱授权」弹窗的每个邮箱行新增「自动授权」按钮：调用本机浏览器打开新窗口，自动输入该账号的邮箱与密码完成 Microsoft 授权，遇到验证码或二次验证时可在保留的窗口中手动完成；新增 `engine=browser` 授权引擎与 Playwright 依赖（缺失时给出安装提示）。
 
 ### Changed
 - 移除导航栏的版本标签，版本更新改为通过「版本更新」提示弹窗处理。

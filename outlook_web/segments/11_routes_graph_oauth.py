@@ -5,6 +5,7 @@ import os
 import queue
 import re
 import threading
+import time
 import urllib.parse
 import uuid
 from typing import TYPE_CHECKING, Any, Callable, Dict, Optional
@@ -47,6 +48,15 @@ GRAPH_OAUTH_DONE = object()
 def normalize_graph_oauth_mode(mode: Any) -> str:
     normalized = str(mode or "graph").strip().lower()
     return normalized if normalized in GRAPH_EXTRACT_SCOPE_BY_MODE else "graph"
+
+
+GRAPH_OAUTH_ENGINES = ("http", "browser")
+
+
+def normalize_graph_oauth_engine(engine: Any) -> str:
+    """http=纯 HTTP 模拟登录（默认）；browser=本机浏览器自动填写账号密码。"""
+    normalized = str(engine or "http").strip().lower()
+    return normalized if normalized in GRAPH_OAUTH_ENGINES else "http"
 
 
 def graph_oauth_mode_label(mode: str) -> str:
@@ -675,6 +685,487 @@ def save_graph_authorization_result(upload_row: Any, client_id: str,
     return save_result
 
 
+# ==================== 浏览器自动授权（Playwright 驱动本机 Chrome/Edge） ====================
+# 网页 JS 无法跨域填写 Microsoft 登录页，因此由本地服务端启动一个真实的浏览器窗口，
+# 自动输入账号密码并把授权回调交回服务端换取 token。
+
+BROWSER_OAUTH_LOGIN_TIMEOUT = int(os.getenv("OUTLOOK_BROWSER_OAUTH_TIMEOUT", "300") or 300)
+
+_BROWSER_EMAIL_SELECTORS = (
+    "#usernameEntry",
+    "#i0116",
+    'input[name="loginfmt"]',
+    'input[type="email"]',
+)
+_BROWSER_PASSWORD_SELECTORS = (
+    "#passwordEntry",
+    "#i0118",
+    'input[name="passwd"]',
+    'input[type="password"]',
+)
+_BROWSER_NEXT_BUTTON_SELECTORS = (
+    "#idSIButton9",
+    "#nextButton",
+    'button:has-text("下一步")',
+    'button:has-text("Next")',
+    'button:has-text("登录")',
+    'button:has-text("Sign in")',
+    'input[type="submit"]',
+)
+
+
+def _playwright_proxy_settings(proxy_url: str) -> Optional[Dict[str, str]]:
+    """把项目里的代理地址转换成 Playwright 需要的 proxy 字典。"""
+    text = str(proxy_url or "").strip()
+    if not text:
+        return None
+    if "://" not in text:
+        text = "http://" + text
+    parsed = urllib.parse.urlparse(text)
+    if not parsed.hostname:
+        return None
+    server = f"{parsed.scheme or 'http'}://{parsed.hostname}"
+    if parsed.port:
+        server += f":{parsed.port}"
+    proxy: Dict[str, str] = {"server": server}
+    if parsed.username:
+        proxy["username"] = urllib.parse.unquote(parsed.username)
+    if parsed.password:
+        proxy["password"] = urllib.parse.unquote(parsed.password)
+    return proxy
+
+
+def _launch_browser_for_oauth(playwright: Any, proxy_url: str = "") -> Any:
+    """启动一个可见的 Chrome/Edge 窗口，优先系统 Chrome，其次 Edge。"""
+    proxy = _playwright_proxy_settings(proxy_url)
+    launch_args = ["--disable-blink-features=AutomationControlled", "--start-maximized"]
+    errors = []
+    for channel in ("chrome", "msedge"):
+        try:
+            return playwright.chromium.launch(
+                channel=channel,
+                headless=False,
+                proxy=proxy,
+                args=launch_args,
+            )
+        except Exception as exc:
+            errors.append(f"{channel}: {exc}")
+    for executable in (
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    ):
+        if not os.path.exists(executable):
+            continue
+        try:
+            return playwright.chromium.launch(
+                executable_path=executable,
+                headless=False,
+                proxy=proxy,
+                args=launch_args,
+            )
+        except Exception as exc:
+            errors.append(f"{executable}: {exc}")
+    detail = "；".join(str(item)[:160] for item in errors[-3:]) or "未找到可用的 Chrome/Edge"
+    raise RuntimeError("无法启动本机浏览器（需要桌面环境与 Chrome 或 Edge）：" + detail)
+
+
+def _first_visible_locator(page: Any, selectors: Any, timeout_ms: int = 0) -> Any:
+    """轮询返回第一个可见的候选元素，超时返回 None。"""
+    deadline = time.monotonic() + max(0, timeout_ms) / 1000.0
+    while True:
+        for selector in selectors:
+            try:
+                locator = page.locator(selector).first
+                if locator.count() and locator.is_visible():
+                    return locator
+            except Exception:
+                continue
+        if timeout_ms <= 0 or time.monotonic() >= deadline:
+            return None
+        try:
+            page.wait_for_timeout(300)
+        except Exception:
+            return None
+
+
+def _click_first_visible(page: Any, selectors: Any, *, log: Optional[Callable[[str], None]] = None,
+                         message: str = "") -> bool:
+    locator = _first_visible_locator(page, selectors, timeout_ms=0)
+    if locator is None:
+        return False
+    try:
+        locator.click(timeout=5000)
+    except Exception:
+        return False
+    if log and message:
+        graph_oauth_log(log, message)
+    return True
+
+
+def browser_authorize_outlook(email: str, password: str, *, client_id: str, redirect_uri: str,
+                              scope: str, authority: str, proxy_url: str = "",
+                              log: Optional[Callable[[str], None]] = None,
+                              timeout_seconds: int = BROWSER_OAUTH_LOGIN_TIMEOUT,
+                              authorize_url: str = "") -> Dict[str, Any]:
+    """打开可见浏览器自动登录 Microsoft，返回授权码（用于换 token）。"""
+    try:
+        from playwright.sync_api import sync_playwright  # type: ignore
+    except Exception:
+        return make_graph_oauth_response(
+            False,
+            "浏览器自动授权不可用",
+            "未安装 playwright，请先执行 pip install playwright；该功能还需要本机安装 Chrome 或 Edge。",
+        )
+
+    if not authorize_url:
+        authorize_url = build_graph_authorize_url(client_id, redirect_uri, scope, authority)
+    redirect_prefix = str(redirect_uri or "").rstrip("/")
+    captured: Dict[str, str] = {}
+
+    def _handle_redirect(route: Any) -> None:
+        try:
+            url = route.request.url
+            if url.startswith(redirect_prefix):
+                captured.setdefault("url", url)
+                route.fulfill(
+                    status=200,
+                    content_type="text/html; charset=utf-8",
+                    body='<meta charset="utf-8"><h2>授权已完成，可以关闭此标签页。</h2>',
+                )
+            else:
+                route.continue_()
+        except Exception:
+            try:
+                route.continue_()
+            except Exception:
+                pass
+
+    browser = None
+    try:
+        with sync_playwright() as playwright:
+            browser = _launch_browser_for_oauth(playwright, proxy_url)
+            context = browser.new_context(locale="zh-CN", viewport={"width": 1280, "height": 900})
+            try:
+                # 用 glob 前缀匹配，确保带 ?code=... 的回调也能被拦截
+                context.route(redirect_prefix + "**", _handle_redirect)
+            except Exception:
+                pass
+
+            page = context.new_page()
+            page.set_default_timeout(15000)
+            graph_oauth_log(log, "已打开浏览器窗口，正在加载 Microsoft 登录页")
+            try:
+                page.goto(authorize_url, wait_until="domcontentloaded", timeout=60000)
+            except Exception as exc:
+                graph_oauth_log(log, f"打开登录页时出现提示（继续尝试）: {exc}")
+
+            email_input = _first_visible_locator(page, _BROWSER_EMAIL_SELECTORS, timeout_ms=45000)
+            if email_input is None:
+                return make_graph_oauth_response(
+                    False, "浏览器自动授权失败",
+                    f"未找到邮箱输入框（当前页面 {str(getattr(page, 'url', ''))[:120]}）",
+                )
+            email_input.fill(email)
+            graph_oauth_log(log, "已自动填写邮箱")
+            _click_first_visible(page, _BROWSER_NEXT_BUTTON_SELECTORS, log=log, message="已点击「下一步」")
+
+            password_input = _first_visible_locator(page, _BROWSER_PASSWORD_SELECTORS, timeout_ms=45000)
+            if password_input is None:
+                return make_graph_oauth_response(
+                    False, "浏览器自动授权失败",
+                    "未找到密码输入框，账号可能不存在或登录页结构已变化",
+                )
+            password_input.fill(password)
+            graph_oauth_log(log, "已自动填写密码")
+            _click_first_visible(page, _BROWSER_NEXT_BUTTON_SELECTORS, log=log, message="已提交登录")
+
+            deadline = time.monotonic() + max(30, int(timeout_seconds or 300))
+            last_hint = 0.0
+            while time.monotonic() < deadline:
+                if captured.get("url"):
+                    break
+                # PIPL 个人信息跨境同意页
+                _click_first_visible(page, ("#piplConsentContinue",))
+                # 授权同意 / 权限确认
+                _click_first_visible(
+                    page,
+                    ("#idBtn_Accept", "#acceptButton", 'button:has-text("接受")', 'button:has-text("Accept")'),
+                )
+                # passkey 提示：切回密码登录
+                _click_first_visible(
+                    page,
+                    ('a:has-text("使用密码")', 'a:has-text("Use your password")', "#idA_PWD_SwitchToPassword"),
+                )
+                # 「保持登录状态?」
+                if _first_visible_locator(page, ("#idBtn_Back",), timeout_ms=0) is not None:
+                    _click_first_visible(page, ("#idBtn_Back", "#idSIButton9"), log=log, message="已跳过「保持登录状态」")
+                try:
+                    current_url = str(page.url or "")
+                except Exception:
+                    current_url = ""
+                if "account.live.com/Abuse" in current_url:
+                    return make_graph_oauth_response(
+                        False, "微软风控拦截",
+                        "Microsoft 判定本次自动登录存在异常（Abuse），请稍后重试或更换网络后再试。",
+                    )
+                if "oauth20_authorize.srf" in current_url and "error=" in current_url:
+                    return make_graph_oauth_response(False, "Microsoft 授权被拒绝", current_url[:300])
+                if time.monotonic() - last_hint > 15:
+                    last_hint = time.monotonic()
+                    graph_oauth_log(log, "等待浏览器中完成登录/验证（如出现验证码或两步验证，请在新窗口手动完成）")
+                try:
+                    page.wait_for_timeout(700)
+                except Exception:
+                    break
+
+            if not captured.get("url"):
+                try:
+                    hint = str(page.url or "")[:200]
+                except Exception:
+                    hint = ""
+                return make_graph_oauth_response(
+                    False, "浏览器自动授权超时",
+                    f"在 {hint} 等待授权回调超时，请重试并留意是否有验证码/两步验证需要手动完成。",
+                )
+
+            parsed = urllib.parse.urlparse(captured["url"])
+            params = urllib.parse.parse_qs(parsed.query)
+            auth_code = str((params.get("code") or [""])[0]).strip()
+            if not auth_code:
+                error_text = str(
+                    (params.get("error_description") or params.get("error") or [""])[0]
+                ).strip()
+                return make_graph_oauth_response(
+                    False, "未能获取授权码", (error_text or captured["url"])[:300],
+                )
+            graph_oauth_log(log, "已从浏览器捕获授权回调，正在换取 token")
+            return {
+                "success": True,
+                "code": auth_code,
+                "redirect_uri": redirect_uri,
+                "client_id": client_id,
+                "scope": scope,
+                "authority": authority,
+            }
+    except Exception as exc:
+        return make_graph_oauth_response(
+            False, f"浏览器自动授权异常: {type(exc).__name__}", str(exc),
+        )
+    finally:
+        if browser is not None:
+            try:
+                browser.close()
+            except Exception:
+                pass
+
+
+def exchange_graph_authorization_code(code: str, *, client_id: str, redirect_uri: str,
+                                      scope: str, authority: str,
+                                      session: Any = None) -> Dict[str, Any]:
+    """用浏览器拿到的 authorization code 换取 refresh_token。"""
+    try:
+        http_session = session or requests.Session()
+        token_resp = http_session.post(
+            f"https://login.microsoftonline.com/{authority}/oauth2/v2.0/token",
+            data={
+                "client_id": client_id,
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": redirect_uri,
+                "scope": scope,
+            },
+            timeout=30,
+        )
+        try:
+            token_data = token_resp.json()
+        except Exception:
+            return make_graph_oauth_response(
+                False, "Token 换取失败", f"HTTP {token_resp.status_code}: {(token_resp.text or '')[:200]}",
+            )
+        if "access_token" not in token_data:
+            err = token_data.get("error_description", token_data.get("error", "?"))
+            return make_graph_oauth_response(False, "Token 换取失败", str(err))
+        refresh_token = str(token_data.get("refresh_token") or "").strip()
+        if not refresh_token:
+            return make_graph_oauth_response(
+                False, "未获取到 refresh_token", "响应中包含 access_token 但没有 refresh_token",
+            )
+        return {
+            "success": True,
+            "refresh_token": refresh_token,
+            "refresh_token_expires_in": token_data.get("refresh_token_expires_in"),
+            "client_id": client_id,
+        }
+    except Exception as exc:
+        return make_graph_oauth_response(False, f"异常: {type(exc).__name__}", str(exc))
+
+
+def _finish_graph_oauth_authorization(*, upload_row: Any, client_id: str, refresh_token: str,
+                                      refresh_token_expires_in: Any, mode: str,
+                                      auth_proxy_url: str, emit: Callable[[Dict[str, Any]], None],
+                                      log: Callable[[str], None]) -> None:
+    """验证 refresh_token 并保存到正式账号（浏览器 / HTTP 两种引擎共用）。"""
+    mode_label = graph_oauth_mode_label(mode)
+    log(f"验证 {mode_label} refresh_token")
+    refresh_result = test_refresh_token(
+        client_id,
+        refresh_token,
+        proxy_url=auth_proxy_url,
+        authorization_type=mode,
+    )
+    try:
+        ok, error_msg, rotated_refresh_token, actual_channel = refresh_result[:4]
+        refresh_token_expires_in = (
+            refresh_result[4] if len(refresh_result) > 4 else refresh_token_expires_in
+        )
+    except (TypeError, ValueError):
+        ok, error_msg, rotated_refresh_token = refresh_result
+        actual_channel = mode
+    actual_channel = normalize_outlook_authorization_type(actual_channel)
+    if not ok:
+        emit({
+            "type": "error",
+            "success": False,
+            "mode": mode,
+            "message": f"{mode_label} refresh_token 验证失败",
+            "details": graph_oauth_safe_details(error_msg),
+        })
+        emit({"type": "complete", "success": False})
+        return
+
+    token_to_save = rotated_refresh_token or refresh_token
+    save_result = save_graph_authorization_result(
+        upload_row,
+        client_id,
+        token_to_save,
+        refresh_token_expires_in=refresh_token_expires_in,
+        authorization_type=actual_channel or mode,
+    )
+    emit({
+        "type": "success",
+        "success": True,
+        "mode": mode,
+        "authorization_type": actual_channel or mode,
+        "email": str(upload_row["email"] or "").strip(),
+        "account_id": save_result["account_id"],
+        "created": save_result["created"],
+        "client_id": client_id,
+        "message": "授权成功，已保存到正式账号",
+    })
+    emit({"type": "complete", "success": True})
+
+
+def run_browser_oauth_task(account_id: int, output_queue: "queue.Queue[Dict[str, Any] | object]",
+                           mode: str = "graph") -> None:
+    """使用本机可见浏览器自动登录并完成授权。"""
+
+    def emit(payload: Dict[str, Any]) -> None:
+        output_queue.put(payload)
+
+    def log(message: str) -> None:
+        emit({"type": "log", "message": graph_oauth_safe_details(message)})
+
+    with app.app_context():
+        try:
+            mode = normalize_graph_oauth_mode(mode)
+            upload_row = get_upload_account_for_graph_auth(account_id)
+            if not upload_row:
+                emit({"type": "error", "success": False, "mode": mode, "message": "上传账号不存在"})
+                emit({"type": "complete", "success": False})
+                return
+
+            email = str(upload_row["email"] or "").strip()
+            password = get_upload_account_plain_password(upload_row)
+            if not email or not password:
+                emit({"type": "error", "success": False, "mode": mode, "message": "邮箱或密码为空"})
+                emit({"type": "complete", "success": False})
+                return
+
+            mode_label = graph_oauth_mode_label(mode)
+            scope = GRAPH_EXTRACT_SCOPE_BY_MODE[mode]
+            proxy_config = get_upload_account_resolved_proxy_config(upload_row)
+            auth_proxy_url = proxy_config.get("proxy_url", "") or ""
+            emit({
+                "type": "start",
+                "email": email,
+                "mode": mode,
+                "message": f"开始 {mode_label} 浏览器自动授权",
+            })
+            log(f"授权模式: {mode_label}")
+            log(f"授权 Scope: {scope}")
+            log("正在启动本机浏览器（Chrome/Edge），请勿关闭弹出的窗口")
+            if auth_proxy_url:
+                log("使用上传账号/分组代理进行自动授权")
+
+            result = browser_authorize_outlook(
+                email,
+                password,
+                client_id=OAUTH_CLIENT_ID,
+                redirect_uri=OAUTH_REDIRECT_URI,
+                scope=scope,
+                authority=GRAPH_EXTRACT_AUTHORITY,
+                proxy_url=auth_proxy_url,
+                log=log,
+            )
+            if not result.get("success"):
+                emit({
+                    "type": "error",
+                    "success": False,
+                    "mode": mode,
+                    "message": graph_oauth_safe_details(result.get("error") or "授权失败"),
+                    "details": graph_oauth_safe_details(result.get("details") or ""),
+                })
+                emit({"type": "complete", "success": False})
+                return
+
+            token_result = exchange_graph_authorization_code(
+                str(result.get("code") or ""),
+                client_id=str(result.get("client_id") or OAUTH_CLIENT_ID),
+                redirect_uri=str(result.get("redirect_uri") or OAUTH_REDIRECT_URI),
+                scope=str(result.get("scope") or scope),
+                authority=str(result.get("authority") or GRAPH_EXTRACT_AUTHORITY),
+            )
+            if not token_result.get("success"):
+                emit({
+                    "type": "error",
+                    "success": False,
+                    "mode": mode,
+                    "message": graph_oauth_safe_details(token_result.get("error") or "授权失败"),
+                    "details": graph_oauth_safe_details(token_result.get("details") or ""),
+                })
+                emit({"type": "complete", "success": False})
+                return
+            log("已获取 Outlook refresh_token")
+
+            _finish_graph_oauth_authorization(
+                upload_row=upload_row,
+                client_id=str(token_result.get("client_id") or ""),
+                refresh_token=str(token_result.get("refresh_token") or ""),
+                refresh_token_expires_in=token_result.get("refresh_token_expires_in"),
+                mode=mode,
+                auth_proxy_url=auth_proxy_url,
+                emit=emit,
+                log=log,
+            )
+        except Exception as exc:
+            try:
+                get_db().rollback()
+            except Exception:
+                pass
+            emit({
+                "type": "error",
+                "success": False,
+                "mode": normalize_graph_oauth_mode(mode),
+                "message": "浏览器授权任务异常",
+                "details": graph_oauth_safe_details(str(exc)),
+            })
+            emit({"type": "complete", "success": False})
+        finally:
+            output_queue.put(GRAPH_OAUTH_DONE)
+
+
 def run_graph_oauth_task(account_id: int, output_queue: "queue.Queue[Dict[str, Any] | object]",
                          mode: str = "graph") -> None:
     def emit(payload: Dict[str, Any]) -> None:
@@ -734,52 +1225,16 @@ def run_graph_oauth_task(account_id: int, output_queue: "queue.Queue[Dict[str, A
 
             client_id = str(result.get("client_id") or "").strip()
             refresh_token = str(result.get("refresh_token") or "").strip()
-            log(f"验证 {mode_label} refresh_token")
-            refresh_result = test_refresh_token(
-                client_id,
-                refresh_token,
-                proxy_url=auth_proxy_url,
-                authorization_type=mode,
+            _finish_graph_oauth_authorization(
+                upload_row=upload_row,
+                client_id=client_id,
+                refresh_token=refresh_token,
+                refresh_token_expires_in=result.get("refresh_token_expires_in"),
+                mode=mode,
+                auth_proxy_url=auth_proxy_url,
+                emit=emit,
+                log=log,
             )
-            try:
-                ok, error_msg, rotated_refresh_token, actual_channel = refresh_result[:4]
-                refresh_token_expires_in = refresh_result[4] if len(refresh_result) > 4 else result.get('refresh_token_expires_in')
-            except (TypeError, ValueError):
-                ok, error_msg, rotated_refresh_token = refresh_result
-                actual_channel = mode
-                refresh_token_expires_in = result.get('refresh_token_expires_in')
-            actual_channel = normalize_outlook_authorization_type(actual_channel)
-            if not ok:
-                emit({
-                    "type": "error",
-                    "success": False,
-                    "mode": mode,
-                    "message": f"{mode_label} refresh_token 验证失败",
-                    "details": graph_oauth_safe_details(error_msg),
-                })
-                emit({"type": "complete", "success": False})
-                return
-
-            token_to_save = rotated_refresh_token or refresh_token
-            save_result = save_graph_authorization_result(
-                upload_row,
-                client_id,
-                token_to_save,
-                refresh_token_expires_in=refresh_token_expires_in,
-                authorization_type=actual_channel or mode,
-            )
-            emit({
-                "type": "success",
-                "success": True,
-                "mode": mode,
-                "authorization_type": actual_channel or mode,
-                "email": email,
-                "account_id": save_result["account_id"],
-                "created": save_result["created"],
-                "client_id": client_id,
-                "message": "授权成功，已保存到正式账号",
-            })
-            emit({"type": "complete", "success": True})
         except Exception as exc:
             try:
                 get_db().rollback()
@@ -814,12 +1269,14 @@ def api_graph_extract_token():
         return jsonify({'success': False, 'error': '邮箱或密码为空'}), 400
 
     mode = normalize_graph_oauth_mode(data.get('mode'))
+    engine = normalize_graph_oauth_engine(data.get('engine'))
     task_id = uuid.uuid4().hex
-    GRAPH_OAUTH_TASKS[task_id] = {'account_id': account_id, 'mode': mode}
+    GRAPH_OAUTH_TASKS[task_id] = {'account_id': account_id, 'mode': mode, 'engine': engine}
     return jsonify({
         'success': True,
         'task_id': task_id,
         'mode': mode,
+        'engine': engine,
         'stream_url': f'/api/oauth/graph-extract-token/{task_id}/stream',
     })
 
@@ -837,8 +1294,10 @@ def api_graph_extract_token_stream(task_id: str):
 
     def generate():
         output_queue: "queue.Queue[Dict[str, Any] | object]" = queue.Queue()
+        engine = normalize_graph_oauth_engine(task.get('engine'))
+        worker_target = run_browser_oauth_task if engine == 'browser' else run_graph_oauth_task
         worker = threading.Thread(
-            target=run_graph_oauth_task,
+            target=worker_target,
             args=(int(task['account_id']), output_queue, normalize_graph_oauth_mode(task.get('mode'))),
             name=f"graph-oauth-{task_id[:8]}",
             daemon=True,

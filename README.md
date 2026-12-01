@@ -363,6 +363,8 @@ Web 应用采用四栏式布局设计：
 
 如需 IMAP 访问，请在「Outlook邮箱授权」面板选择 `IMAP授权`（自动授权默认是 GraphAPI），不要和 Graph 权限放在同一次手动授权链接里。IMAP 授权不包含 `Mail.Send`，也不支持 Web 端基础写邮件。
 
+「Outlook邮箱授权」弹窗还提供浏览器自动授权：在邮箱行点击「自动授权」，服务端会启动本机 Chrome/Edge 并自动填写该账号的邮箱与密码；遇到验证码、二次验证或风控提示时，请在打开的窗口中手动完成，授权成功后窗口自动关闭并把 Token 写回该邮箱。该功能依赖 Playwright（`pip install playwright`）与本机已安装的 Chrome/Edge；无桌面环境（如 Docker）不可用，请改用服务器端 HTTP 自动授权或手动 OAuth。授权过程中打开的浏览器是真实窗口，如不希望留存登录状态，可使用临时配置目录或授权后手动退出 Microsoft 账号。
+
 #### 步骤 5：获取 Refresh Token
 
 使用本工具内置的 OAuth2 助手获取 Refresh Token：
