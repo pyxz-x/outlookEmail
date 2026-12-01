@@ -1,4 +1,4 @@
-        /* global accountsCache, allTags, closeAllModals, closeMobilePanels, closeNavbarActionsMenu, currentGroupId, currentGroupName, deleteCurrentAccount, ensureForwardingSettingsUI, escapeHtml, formatAbsoluteDateTime, getSelectedForwardChannels, groups, handleApiError, hideEditAccountModal, hideModal, hideSettingsModal, invalidateNormalMailRetentionCaches, isTempEmailGroup, isTempImportGroup, loadAccountsByGroup, loadCloudflareChannelsForTempEmails, loadGroups, loadTempEmails, normalizeSmtpForwardProvider, refreshVisibleAccountList, setAppTimeZone, setMailFetchTimeoutSeconds, setModalVisible, setSelectedForwardChannels, setShowAccountCreatedAt, setShowAccountSortOrder, setShowGroupId, setNormalMailLocalRetentionEnabled, showConfirmModal, showModal, showToast, syncSmtpProviderUI, toggleRefreshStrategy, updateEditAccountFields, updateImportHint */
+        /* global accountsCache, allTags, closeAllModals, closeMobilePanels, closeNavbarActionsMenu, currentGroupId, currentGroupName, deleteCurrentAccount, ensureForwardingSettingsUI, escapeHtml, formatAbsoluteDateTime, getSelectedForwardChannels, groups, handleApiError, hideEditAccountModal, hideModal, hideSettingsModal, invalidateNormalMailRetentionCaches, isTempEmailGroup, isTempImportGroup, isNormalMailLocalRetentionEnabled, loadAccountsByGroup, loadCloudflareChannelsForTempEmails, loadGroups, loadTempEmails, normalizeSmtpForwardProvider, refreshVisibleAccountList, setAppTimeZone, setMailFetchTimeoutSeconds, setModalVisible, setSelectedForwardChannels, setShowAccountCreatedAt, setShowAccountSortOrder, setShowGroupId, setNormalMailLocalRetentionEnabled, showConfirmModal, showModal, showToast, syncSmtpProviderUI, toggleRefreshStrategy, updateEditAccountFields, updateImportHint */
 
         // ==================== 设置相关 ====================
         let settingsScrollSyncBound = false;
@@ -1634,7 +1634,8 @@
                     document.getElementById('settingsShowGroupId').checked = String(data.settings.show_group_id) !== 'false';
                     document.getElementById('settingsShowProjectManagement').checked = String(data.settings.show_project_management) === 'true';
                     const retentionEnabled = parseSettingsBoolean(data.settings.normal_mail_local_retention_enabled);
-                    document.getElementById('normalMailLocalRetentionEnabled').checked = retentionEnabled;
+                    const retentionToggleEl = document.getElementById('normalMailLocalRetentionEnabled');
+                    if (retentionToggleEl) retentionToggleEl.checked = retentionEnabled;
                     setNormalMailLocalRetentionEnabled(retentionEnabled);
                     if (typeof isDedicatedForwardingUI !== 'function' || !isDedicatedForwardingUI()) {
                     const fallbackForwardSeconds = String((parseInt(data.settings.forward_check_interval_minutes || '5', 10) || 5) * 60);
@@ -1676,7 +1677,9 @@
                     syncSmtpProviderUI(false);
                     syncForwardExecutionModeUI();
                     await loadCloudflareChannelsForSettings();
-                    await loadNormalMailRetentionStatus();
+                    if (document.getElementById('normalMailRetentionStats')) {
+                        await loadNormalMailRetentionStatus();
+                    }
                     if (typeof loadLegacyRefreshStrategyStatus === 'function') {
                         await loadLegacyRefreshStrategyStatus();
                     }
@@ -1703,7 +1706,11 @@
             const showAccountSortOrder = !!document.getElementById('settingsShowAccountSortOrder')?.checked;
             const showGroupId = !!document.getElementById('settingsShowGroupId')?.checked;
             const showProjectManagement = !!document.getElementById('settingsShowProjectManagement')?.checked;
-            const normalMailLocalRetentionEnabled = !!document.getElementById('normalMailLocalRetentionEnabled')?.checked;
+            const retentionToggleEl = document.getElementById('normalMailLocalRetentionEnabled');
+            const retentionToggleAvailable = !!retentionToggleEl;
+            const normalMailLocalRetentionEnabled = retentionToggleAvailable
+                ? !!retentionToggleEl.checked
+                : isNormalMailLocalRetentionEnabled();
             const settings = {};
             const namedForwardingUI = typeof usesNamedForwardingSettings === 'function' && usesNamedForwardingSettings();
             const forwardChannels = namedForwardingUI ? [] : getSelectedForwardChannels();
@@ -1886,7 +1893,9 @@
             settings.show_account_sort_order = showAccountSortOrder;
             settings.show_group_id = showGroupId;
             settings.show_project_management = showProjectManagement;
-            settings.normal_mail_local_retention_enabled = normalMailLocalRetentionEnabled;
+            if (retentionToggleAvailable) {
+                settings.normal_mail_local_retention_enabled = normalMailLocalRetentionEnabled;
+            }
             settings.forward_channels = forwardChannels;
             settings.forward_check_interval_seconds = forwardSeconds;
             settings.forward_check_interval_minutes = Math.max(1, Math.min(60, Math.ceil(forwardSeconds / 60)));
@@ -1930,14 +1939,13 @@
             const savedMessageCount = Number(lastNormalMailRetentionStatus?.saved_message_count || 0);
             const wasRetentionEnabled = isNormalMailLocalRetentionEnabled();
             let shouldClearNormalMailRetentionCache = false;
-            if (wasRetentionEnabled && !normalMailLocalRetentionEnabled && savedMessageCount > 0) {
+            if (retentionToggleAvailable && wasRetentionEnabled && !normalMailLocalRetentionEnabled && savedMessageCount > 0) {
                 const confirmed = await showConfirmModal(
                     '关闭普通邮箱本地保留将清理已保存的普通邮箱本地缓存数据。此操作不可恢复，是否继续？',
                     { title: '关闭普通邮箱本地保留', confirmText: '确认关闭并清理' }
                 );
                 if (!confirmed) {
-                    const switchEl = document.getElementById('normalMailLocalRetentionEnabled');
-                    if (switchEl) switchEl.checked = true;
+                    if (retentionToggleEl) retentionToggleEl.checked = true;
                     return;
                 }
                 shouldClearNormalMailRetentionCache = true;
@@ -1992,7 +2000,7 @@
                 } catch (error) {
                     showToast('设置已保存，但启动普通邮箱本地缓存清理失败', 'warning');
                 }
-            } else {
+            } else if (retentionToggleAvailable) {
                 await loadNormalMailRetentionStatus({ silent: true });
             }
             try {

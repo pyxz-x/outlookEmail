@@ -591,7 +591,6 @@
 
         async function tryRenderLocalRetainedEmails(email, cacheKey) {
             if (!isNormalMailLocalRetentionEnabled()) {
-                setMailSyncStatus('本地存储未启用');
                 return false;
             }
             try {

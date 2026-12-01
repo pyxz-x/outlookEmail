@@ -2830,6 +2830,17 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         self.assertIn("invalidateNormalMailRetentionCaches({ resetCurrentView: true });", settings_js)
         self.assertIn('wasRetentionEnabled && !normalMailLocalRetentionEnabled', settings_js)
 
+    def test_local_retention_settings_entry_and_disabled_notice_removed(self):
+        settings_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
+        emails_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '05-emails.js').read_text(encoding='utf-8')
+        settings_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '07-settings.js').read_text(encoding='utf-8')
+
+        self.assertNotIn('normalMailLocalRetentionEnabled', settings_html)
+        self.assertNotIn('normalMailRetentionStats', settings_html)
+        self.assertNotIn("setMailSyncStatus('本地存储未启用')", emails_js)
+        self.assertIn("if (document.getElementById('normalMailRetentionStats')) {", settings_js)
+        self.assertIn('retentionToggleAvailable', settings_js)
+
     def test_new_mail_notice_stages_rows_until_user_accepts(self):
         emails_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '05-emails.js').read_text(encoding='utf-8')
 
@@ -2924,8 +2935,9 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         settings_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
 
         self.assertLess(settings_html.index('data-target="settingsGeneralSection"'), settings_html.index('data-target="settingsRefreshSection"'))
-        self.assertLess(settings_html.index('data-target="settingsRefreshSection"'), settings_html.index('data-target="settingsNormalMailRetentionSection"'))
-        self.assertLess(settings_html.index('data-target="settingsNormalMailRetentionSection"'), settings_html.index('data-target="settingsWebdavBackupSection"'))
+        self.assertLess(settings_html.index('data-target="settingsRefreshSection"'), settings_html.index('data-target="settingsWebdavBackupSection"'))
+        self.assertNotIn('data-target="settingsNormalMailRetentionSection"', settings_html)
+        self.assertNotIn('id="settingsNormalMailRetentionSection"', settings_html)
 
         self.assertNotIn('data-target="settingsSkinSection"', settings_html)
         self.assertNotIn('id="settingsSkinSection"', settings_html)

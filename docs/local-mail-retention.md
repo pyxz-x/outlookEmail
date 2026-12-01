@@ -12,7 +12,7 @@ Included mailbox paths:
 
 ## Configuration switch
 
-Normal mail local retention is controlled by `normal_mail_local_retention_enabled` and is disabled by default. The app keeps normal mailbox reads remote-first until the user explicitly enables this setting from the settings page.
+Normal mail local retention is controlled by `normal_mail_local_retention_enabled` and is disabled by default. The app keeps normal mailbox reads remote-first until this setting is explicitly enabled (the settings page no longer exposes the switch; enable it through `PUT /api/settings` or directly in the database).
 
 When enabled, retention stores normal mailbox list metadata and only the message bodies that were viewed or explicitly backfilled for local fallback. The retained rows live in local SQLite. The switch applies to normal Outlook/Hotmail and standard IMAP mailbox list/detail flows; it is not a generic attachment archive or raw message archive.
 
@@ -64,11 +64,11 @@ These fields are intended for transparency and cleanup decisions, not for precis
 
 ## Cache cleanup
 
-The settings page provides a standalone clear-cache action that deletes rows from `retained_normal_mail_messages` without disabling `normal_mail_local_retention_enabled`. This lets users free local storage while keeping future retention enabled.
+The settings page no longer exposes a clear-cache action. `POST /api/settings/normal-mail-retention/clear` deletes rows from `retained_normal_mail_messages` without disabling `normal_mail_local_retention_enabled`, so the API can free retained data while keeping future retention enabled.
 
-Turning the retention switch off is a separate settings update. If retained rows exist, the UI asks for destructive confirmation before saving the disabled setting. After confirmation, the browser sends the settings update and then calls `/api/settings/normal-mail-retention/clear`; the backend performs cleanup in a background thread and reports `idle`, `running`, `succeeded`, or `failed` through the clear status object.
+Turning the retention switch off is a separate settings update (`PUT /api/settings` with `normal_mail_local_retention_enabled=false`). The frontend no longer prompts for destructive confirmation, so callers that disable retention while retained rows exist should call `/api/settings/normal-mail-retention/clear` themselves; the backend performs cleanup in a background thread and reports `idle`, `running`, `succeeded`, or `failed` through the clear status object.
 
-While cleanup is running, duplicate clear requests should reuse the current running status instead of starting another destructive job. The worker retries transient SQLite `database is locked` failures before reporting `failed`, and the settings UI polls status with backoff rather than a fixed one-second loop. Once cleanup succeeds, the retained normal mail table should be empty and disabled local-list requests should remain blocked with the disabled local-storage message.
+While cleanup is running, duplicate clear requests should reuse the current running status instead of starting another destructive job. The worker retries transient `database is locked` failures before reporting `failed`, and callers can poll the status endpoint with backoff rather than a fixed one-second loop. Once cleanup succeeds, the retained normal mail table should be empty and disabled local-list requests should remain blocked (the list UI no longer displays the disabled local-storage notice).
 
 ## Explicitly outside this phase
 
