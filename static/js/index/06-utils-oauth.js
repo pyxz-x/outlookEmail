@@ -75,7 +75,7 @@
             const exchangeBtn = document.getElementById('exchangeTokenBtn');
             const saveBtn = document.getElementById('saveTokenAccountBtn');
 
-            if (titleEl) titleEl.textContent = reauthMode ? '🔑 重新授权 Outlook 账号' : '🔑 授权并保存 Outlook 账号';
+            if (titleEl) titleEl.textContent = reauthMode ? '🔑 重新授权 Outlook 账号' : '🔑 手动 Graph 授权并保存 Outlook 账号';
             if (sectionTitleEl) sectionTitleEl.textContent = reauthMode ? '当前账号' : '待入库账号';
             if (sectionHintEl) {
                 sectionHintEl.textContent = reauthMode
