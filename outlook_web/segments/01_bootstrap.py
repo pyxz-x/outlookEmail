@@ -756,6 +756,7 @@ INDEX_CSS_FILES = (
     'css/index/forwarding/base.css',
     'css/index/10-forwarding.css',
     'css/index/16-refresh-strategy.css',
+    'css/index/09-dashboard.css',
 )
 INDEX_JS_FILES = (
     'js/index/01-core.js',
@@ -772,6 +773,7 @@ INDEX_JS_FILES = (
     'js/index/13-projects.js',
     'js/index/15-forwarding.js',
     'js/index/16-refresh-strategy.js',
+    'js/index/17-dashboard.js',
 )
 
 # GPTMail API 配置

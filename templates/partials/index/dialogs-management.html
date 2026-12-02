@@ -24,6 +24,12 @@
                                     </button>
                                 </li>
                                 <li>
+                                    <button type="button" class="settings-sidebar-link" data-target="settingsAutoAuthSection" onclick="scrollSettingsSection('settingsAutoAuthSection', this)">
+                                        <strong>自动授权</strong>
+                                        <span>本机浏览器路径与自动填写登录</span>
+                                    </button>
+                                </li>
+                                <li>
                                     <button type="button" class="settings-sidebar-link" data-target="settingsWebdavBackupSection" onclick="scrollSettingsSection('settingsWebdavBackupSection', this)">
                                         <strong>WebDAV 备份</strong>
                                         <span>导出全部分组并按 Cron 上传</span>
@@ -196,6 +202,24 @@
                                 <div id="cronValidationResult" class="settings-note" style="display: none;"></div>
                             </div>
                         </div>
+                    </div>
+                </section>
+
+                <section class="settings-section" id="settingsAutoAuthSection">
+                    <div class="settings-section-head">
+                        <span class="settings-section-kicker">Auto Auth</span>
+                        <h4>自动授权</h4>
+                        <p>「Outlook邮箱授权」里点「自动授权」会用本机浏览器打开 Microsoft 授权页并自动填写邮箱与密码；该流程固定使用 GraphAPI（common 端点，scope 含读信与发信权限）。</p>
+                    </div>
+                    <div class="settings-panel settings-panel-stack">
+                        <div class="form-group">
+                            <label class="form-label" for="settingsAutoAuthBrowserPath">浏览器驱动路径</label>
+                            <input type="text" class="form-input" id="settingsAutoAuthBrowserPath"
+                                placeholder="留空自动查找，例如 C:\Program Files\Google\Chrome\Application\chrome.exe"
+                                autocomplete="off">
+                            <div class="form-hint">指定用哪个浏览器打开授权页；留空时按 Chrome → Edge 顺序自动查找。填写的路径不存在或启动失败时会自动回退。</div>
+                        </div>
+                        <div class="settings-note" id="settingsAutoAuthBrowserStatus" role="status">当前未设置浏览器路径：自动授权时会自动查找本机 Chrome / Edge。</div>
                     </div>
                 </section>
 
@@ -823,12 +847,7 @@
                             <input type="text" id="uploadAccountsSearch" class="form-input upload-accounts-search"
                                 placeholder="搜索邮箱 / 备注" autocomplete="off"
                                 onkeydown="if(event.key==='Enter'){event.preventDefault();searchUploadAccounts();}">
-                            <select id="uploadAccountsAuthStatusFilter" class="form-input upload-accounts-toolbar__select"
-                                aria-label="授权状态" onchange="handleUploadAccountsAuthStatusChange(this.value)">
-                                <option value="all">全部</option>
-                                <option value="unauthorized">未授权</option>
-                                <option value="authorized">已授权</option>
-                            </select>
+                            <span class="upload-accounts-toolbar__scope" id="uploadAccountsScopeHint">仅显示未授权账号</span>
                             <button class="btn btn-secondary" type="button" onclick="searchUploadAccounts()">搜索</button>
                             <button class="btn btn-secondary" type="button" onclick="reloadUploadAccounts()">刷新</button>
                         </div>
@@ -1211,6 +1230,17 @@
         .upload-accounts-toolbar__select {
             width: auto;
             min-width: 112px;
+        }
+        .upload-accounts-toolbar__scope {
+            display: inline-flex;
+            align-items: center;
+            height: 34px;
+            padding: 0 10px;
+            border-radius: 8px;
+            background: rgba(17, 24, 39, 0.05);
+            color: #4b5563;
+            font-size: 12px;
+            white-space: nowrap;
         }
         .upload-accounts-table-wrap {
             min-height: 410px;

@@ -90,6 +90,110 @@
         </div>
     </nav>
 
+    <!-- 顶部操作栏：账号面板的四个按钮 + 仪表盘 / 自动刷新等模块入口 -->
+    <div class="top-action-bar" id="topActionBar">
+        <div class="top-action-bar__modules">
+            <button class="top-action-btn" type="button" id="dashboardToggleBtn" onclick="toggleDashboardPanel()"
+                aria-pressed="false" title="展开/收起仪表盘">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="1.75" y="1.75" width="5" height="5.5" rx="1"></rect>
+                    <rect x="9.25" y="1.75" width="5" height="3" rx="1"></rect>
+                    <rect x="1.75" y="9.75" width="5" height="4.5" rx="1"></rect>
+                    <rect x="9.25" y="7.25" width="5" height="7" rx="1"></rect>
+                </svg>
+                <span>仪表盘</span>
+            </button>
+            <button class="top-action-btn" type="button" id="topAutoRefreshBtn" onclick="showRefreshStrategyManagement()"
+                title="自动刷新（Token 刷新策略）">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M13.5 8a5.5 5.5 0 1 1-1.9-4.16"></path>
+                    <path d="M13.75 1.75v3.5h-3.5"></path>
+                </svg>
+                <span>自动刷新</span>
+            </button>
+            <button class="top-action-btn" type="button" onclick="showRefreshModal()" title="Token 刷新管理">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M8 2.5v11M2.5 8h11"></path>
+                </svg>
+                <span>Token 刷新</span>
+            </button>
+        </div>
+        <div class="account-panel-header-actions">
+            <button class="panel-action-btn" id="refreshAccountListBtn" onclick="refreshCurrentAccountList()" title="刷新邮箱列表">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 8a7 7 0 0 1 13.22-3.22M15 8a7 7 0 0 1-13.22 3.22"/>
+                    <path d="M14 1v3.5H10.5M2 15v-3.5h3.5"/>
+                </svg>
+            </button>
+            <button class="panel-action-btn panel-action-btn-accent" onclick="showGetRefreshTokenModal()" title="授权并保存 Outlook 账号">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="5.5" cy="10.5" r="3.5"></circle>
+                    <path d="M8 8l5-5M13 3h2v2M11 5h2v2"></path>
+                </svg>
+            </button>
+            <button class="panel-action-btn panel-action-btn-primary" onclick="showAddAccountModal()" title="导入邮箱账号">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                    <path fill-rule="evenodd"
+                        d="M8 2a.75.75 0 01.75.75v4.5h4.5a.75.75 0 010 1.5h-4.5v4.5a.75.75 0 01-1.5 0v-4.5h-4.5a.75.75 0 010-1.5h4.5v-4.5A.75.75 0 018 2z" />
+                </svg>
+            </button>
+            <div class="navbar-dropdown account-more-dropdown">
+                <button class="panel-action-btn account-more-btn dropdown-toggle" id="accountMoreBtn" title="更多操作" aria-haspopup="menu">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                        <circle cx="3" cy="8" r="1.6"></circle>
+                        <circle cx="8" cy="8" r="1.6"></circle>
+                        <circle cx="13" cy="8" r="1.6"></circle>
+                    </svg>
+                </button>
+                <div class="navbar-dropdown-menu" role="menu">
+                    <button class="dropdown-item account-menu-item account-menu-item--selection" role="menuitem"
+                            onclick="toggleAccountSelectionMode(); closeAccountMoreMenu()" title="批量选择" aria-pressed="false">
+                        <span class="account-menu-item-icon">
+                            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="2" y="2" width="12" height="12" rx="2"></rect>
+                                <path d="M5 8l2 2 4-4"></path>
+                            </svg>
+                        </span>
+                        <span class="account-menu-item-label">批量选择</span>
+                        <span class="account-menu-item-check">
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 8.5l3.5 3.5L13 5"></path>
+                            </svg>
+                        </span>
+                    </button>
+                    <button class="dropdown-item account-menu-item account-menu-item--tags" role="menuitem"
+                            onclick="showTagManagementModal(); closeAccountMoreMenu()" title="管理标签">
+                        <span class="account-menu-item-icon">
+                            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M7 1.5h6v6L6.5 14 2 9.5 7 1.5z"></path>
+                                <circle cx="9.5" cy="5" r="1.2" fill="currentColor"></circle>
+                            </svg>
+                        </span>
+                        <span class="account-menu-item-label">管理标签</span>
+                    </button>
+                    <button class="dropdown-item account-menu-item account-menu-item--minimal" role="menuitem"
+                            onclick="toggleAccountMinimalMode(); closeAccountMoreMenu()" title="切换极简展示" aria-pressed="false">
+                        <span class="account-menu-item-icon">
+                            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="2" y="2.5" width="12" height="2.5" rx="0.5"></rect>
+                                <rect x="2" y="6.75" width="12" height="2.5" rx="0.5"></rect>
+                                <rect x="2" y="11" width="12" height="2.5" rx="0.5"></rect>
+                            </svg>
+                        </span>
+                        <span class="account-menu-item-label">切换极简展示</span>
+                        <span class="account-menu-item-check">
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 8.5l3.5 3.5L13 5"></path>
+                            </svg>
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% include "partials/index/dashboard.html" %}
+
     {% include "partials/index/forwarding-management.html" %}
     {% include "partials/index/refresh-strategy-management.html" %}
 
@@ -141,78 +245,6 @@
                     </span>
                 </div>
 
-                <div class="account-panel-header-actions">
-                    <button class="panel-action-btn" id="refreshAccountListBtn" onclick="refreshCurrentAccountList()" title="刷新邮箱列表">
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M1 8a7 7 0 0 1 13.22-3.22M15 8a7 7 0 0 1-13.22 3.22"/>
-                            <path d="M14 1v3.5H10.5M2 15v-3.5h3.5"/>
-                        </svg>
-                    </button>
-                    <button class="panel-action-btn panel-action-btn-accent" onclick="showGetRefreshTokenModal()" title="授权并保存 Outlook 账号">
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="5.5" cy="10.5" r="3.5"></circle>
-                            <path d="M8 8l5-5M13 3h2v2M11 5h2v2"></path>
-                        </svg>
-                    </button>
-                    <button class="panel-action-btn panel-action-btn-primary" onclick="showAddAccountModal()" title="导入邮箱账号">
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                            <path fill-rule="evenodd"
-                                d="M8 2a.75.75 0 01.75.75v4.5h4.5a.75.75 0 010 1.5h-4.5v4.5a.75.75 0 01-1.5 0v-4.5h-4.5a.75.75 0 010-1.5h4.5v-4.5A.75.75 0 018 2z" />
-                        </svg>
-                    </button>
-                    <div class="navbar-dropdown account-more-dropdown">
-                        <button class="panel-action-btn account-more-btn dropdown-toggle" id="accountMoreBtn" title="更多操作" aria-haspopup="menu">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                                <circle cx="3" cy="8" r="1.6"></circle>
-                                <circle cx="8" cy="8" r="1.6"></circle>
-                                <circle cx="13" cy="8" r="1.6"></circle>
-                            </svg>
-                        </button>
-                        <div class="navbar-dropdown-menu" role="menu">
-                            <button class="dropdown-item account-menu-item account-menu-item--selection" role="menuitem"
-                                    onclick="toggleAccountSelectionMode(); closeAccountMoreMenu()" title="批量选择" aria-pressed="false">
-                                <span class="account-menu-item-icon">
-                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="2" y="2" width="12" height="12" rx="2"></rect>
-                                        <path d="M5 8l2 2 4-4"></path>
-                                    </svg>
-                                </span>
-                                <span class="account-menu-item-label">批量选择</span>
-                                <span class="account-menu-item-check">
-                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M3 8.5l3.5 3.5L13 5"></path>
-                                    </svg>
-                                </span>
-                            </button>
-                            <button class="dropdown-item account-menu-item account-menu-item--tags" role="menuitem"
-                                    onclick="showTagManagementModal(); closeAccountMoreMenu()" title="管理标签">
-                                <span class="account-menu-item-icon">
-                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M7 1.5h6v6L6.5 14 2 9.5 7 1.5z"></path>
-                                        <circle cx="9.5" cy="5" r="1.2" fill="currentColor"></circle>
-                                    </svg>
-                                </span>
-                                <span class="account-menu-item-label">管理标签</span>
-                            </button>
-                            <button class="dropdown-item account-menu-item account-menu-item--minimal" role="menuitem"
-                                    onclick="toggleAccountMinimalMode(); closeAccountMoreMenu()" title="切换极简展示" aria-pressed="false">
-                                <span class="account-menu-item-icon">
-                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="2" y="2.5" width="12" height="2.5" rx="0.5"></rect>
-                                        <rect x="2" y="6.75" width="12" height="2.5" rx="0.5"></rect>
-                                        <rect x="2" y="11" width="12" height="2.5" rx="0.5"></rect>
-                                    </svg>
-                                </span>
-                                <span class="account-menu-item-label">切换极简展示</span>
-                                <span class="account-menu-item-check">
-                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M3 8.5l3.5 3.5L13 5"></path>
-                                    </svg>
-                                </span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
             </div>
             <div class="account-toolbar">
                 <div class="search-container">

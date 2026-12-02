@@ -635,6 +635,8 @@ def api_get_settings():
     settings['show_account_sort_order'] = get_setting('show_account_sort_order', 'false')
     settings['show_group_id'] = get_setting('show_group_id', 'true')
     settings['show_project_management'] = get_setting('show_project_management', 'false')
+    # 自动授权（本机浏览器自动填写账号密码）使用的浏览器可执行文件路径
+    settings['outlook_auto_auth_browser_path'] = get_setting('outlook_auto_auth_browser_path', '')
     settings['mail_fetch_timeout_seconds'] = str(get_mail_fetch_timeout_seconds())
     settings['normal_mail_local_retention_enabled'] = get_setting(
         'normal_mail_local_retention_enabled',
@@ -951,6 +953,15 @@ def api_update_settings():
                 errors.append('更新普通邮箱本地保留开关失败')
         else:
             errors.append('普通邮箱本地保留开关必须是 true 或 false')
+
+    if 'outlook_auto_auth_browser_path' in data:
+        auto_auth_browser_path = str(data['outlook_auto_auth_browser_path'] or '').strip().strip('"')
+        if len(auto_auth_browser_path) > 500:
+            errors.append('自动授权浏览器路径过长（最多 500 字符）')
+        elif set_setting('outlook_auto_auth_browser_path', auto_auth_browser_path):
+            updated.append('自动授权浏览器路径')
+        else:
+            errors.append('更新自动授权浏览器路径失败')
 
     if 'active_skin_id' in data:
         success, error, _skin = set_active_skin(data.get('active_skin_id'))

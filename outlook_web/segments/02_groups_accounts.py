@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import wraps
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 if TYPE_CHECKING:
@@ -4247,3 +4248,199 @@ def parse_account_import(account_str: str, account_format: str = 'client_id_refr
     if provider_key == 'outlook':
         return parse_outlook_account_string(account_str, account_format)
     return parse_imap_account_string(account_str, provider_key, imap_host, imap_port)
+
+
+# ==================== 仪表盘统计 API ====================
+
+DASHBOARD_TOP_GROUP_LIMIT = 8
+DASHBOARD_REFRESH_MODE_LABELS = {
+    'expiry': '按到期时间刷新',
+    'legacy': '旧周期全量刷新',
+    'disabled': '停用自动刷新',
+}
+
+
+def _dashboard_login_required(view_func):
+    """为仪表盘路由提供与 login_required 等价的登录保护。
+
+    `login_required` 定义在 03_mail_helpers.py，而本文件（02）先于它被 exec；
+    模块级装饰器在 exec 期求值，所以这里无法直接写 ``@login_required``。
+    改为在请求期从共享 globals 取真实实现，鉴权行为与其它路由完全一致，
+    并保留 ``_requires_login`` 标记供 assert_endpoint_protection 校验。
+    """
+    @wraps(view_func)
+    def decorated_function(*args, **kwargs):
+        guard = globals().get('login_required')
+        if guard is None:
+            return jsonify({'success': False, 'error': '登录校验组件未就绪'}), 500
+        return guard(view_func)(*args, **kwargs)
+
+    decorated_function._requires_login = True
+    return decorated_function
+
+
+def _dashboard_today_utc_range() -> tuple:
+    """返回项目时区“今天”对应的 UTC [起, 止) 边界字符串。
+
+    ``created_at`` 由 SQLite/MySQL 的 CURRENT_TIMESTAMP 写入，db_compat 已把
+    MySQL 会话时区固定为 +00:00，两边存的都是 UTC 的 'YYYY-MM-DD HH:MM:SS'。
+    因此按 ``get_app_timezone()``（app_timezone 设置）算出当天 00:00，再换算成
+    UTC 做字符串比较，即可在不依赖任何数据库时间函数的前提下跨库一致。
+    """
+    local_now = datetime.now(get_app_timezone_info())
+    local_start = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+    local_end = local_start + timedelta(days=1)
+    fmt = '%Y-%m-%d %H:%M:%S'
+    return (
+        local_start.astimezone(timezone.utc).strftime(fmt),
+        local_end.astimezone(timezone.utc).strftime(fmt),
+    )
+
+
+def _dashboard_authorized_percent(authorized: int, total: int) -> float:
+    if total <= 0:
+        return 0.0
+    return round(authorized * 100.0 / total, 1)
+
+
+@app.route('/api/dashboard/stats', methods=['GET'])
+@_dashboard_login_required
+def api_dashboard_stats():
+    """仪表盘统计：一次聚合返回上传账号、正式账号、分组与刷新策略数字。
+
+    整个接口固定 4 条业务 SQL（无 N+1、无窗口函数、无 MySQL 专有函数）：
+      1. outlook_upload_accounts 一次性聚合（含今日新增/今日授权）；
+      2. accounts 一次性聚合（含 groups 总数的标量子查询）；
+      3. top_groups 聚合（按账号数倒序取前 8，空分组不入榜）；
+      4. 到期口径聚合（expiring_soon / unknown_expiry）。
+    """
+    try:
+        # 1) 上传账号：今日口径 = 项目时区自然日（created_at 存 UTC，见上方 helper）
+        today_start, today_end = _dashboard_today_utc_range()
+        upload_row = get_db().execute(
+            '''
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN COALESCE(is_authorized, 0) = 1 THEN 1 ELSE 0 END) AS authorized,
+                SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) AS added_today,
+                SUM(CASE WHEN COALESCE(is_authorized, 0) = 1
+                          AND created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) AS authorized_today
+            FROM outlook_upload_accounts
+            ''',
+            (today_start, today_end, today_start, today_end),
+        ).fetchone()
+
+        upload_total = int(upload_row['total'] or 0)
+        upload_authorized = int(upload_row['authorized'] or 0)
+
+        # 2) 正式账号：分组总数用标量子查询并入同一条语句，避免额外往返
+        accounts_row = get_db().execute(
+            '''
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,
+                SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) AS inactive,
+                SUM(CASE WHEN COALESCE(TRIM(refresh_token), '') <> '' THEN 1 ELSE 0 END) AS with_token,
+                (SELECT COUNT(*) FROM groups) AS group_count
+            FROM accounts
+            '''
+        ).fetchone()
+
+        accounts_total = int(accounts_row['total'] or 0)
+        accounts_with_token = int(accounts_row['with_token'] or 0)
+
+        # 3) 账号数最多的前 8 个分组：只统计挂在分组下的正式账号，空分组不入榜
+        top_group_rows = get_db().execute(
+            '''
+            SELECT g.id AS id, g.name AS name, COUNT(a.id) AS account_count
+            FROM accounts a
+            JOIN groups g ON g.id = a.group_id
+            WHERE a.group_id IS NOT NULL AND a.group_id <> 0
+            GROUP BY g.id, g.name
+            ORDER BY account_count DESC, g.id ASC
+            LIMIT ?
+            ''',
+            (DASHBOARD_TOP_GROUP_LIMIT,),
+        ).fetchall()
+
+        # 4) 刷新策略与到期口径
+        mode = str(get_setting('refresh_strategy_mode', '') or '').strip().lower()
+        mode_label = DASHBOARD_REFRESH_MODE_LABELS.get(mode, '未设置')
+        legacy_enabled = str(get_setting('enable_scheduled_refresh', 'false')).lower() == 'true'
+        try:
+            expires_within_days = int(get_setting('refresh_token_expires_within_days', '7'))
+        except (TypeError, ValueError):
+            expires_within_days = 7
+
+        # expiring_soon / unknown_expiry 沿用 05_routes_refresh_mail.py
+        # load_due_outlook_accounts_for_refresh 的口径：
+        #   - 只统计 refresh_token 可用且具备 client_id 的 active Outlook 账号；
+        #   - refresh_token_expires_at 是格式统一的 ISO(+08:00) 字符串，与阈值
+        #     做字符串比较即等价于时间比较（现有刷新任务就是这么做，避免逐个
+        #     账号用 Python 解析导致的 N+1）；
+        #   - expiring_soon 含“已过期 + expires_within_days 天内到期”两类；
+        #   - unknown_expiry = 没有可解析到期锚点（该字段为空）的账号数。
+        #   注：这里不调用 backfill_refresh_token_expiry_anchors 做回填（回填是写操作，
+        #   会额外消耗 SQL 预算），因此“expires_at 为空、但仍可由
+        #   refresh_token_updated_at 推算锚点”的待回填账号会被计入 unknown_expiry，
+        #   这是与刷新任务唯一的已知口径差异。
+        expiry_threshold = format_refresh_token_datetime(
+            datetime.now(OUTLOOK_REFRESH_TIMEZONE) + timedelta(days=expires_within_days)
+        )
+        expiry_row = get_db().execute(
+            '''
+            SELECT
+                SUM(CASE WHEN COALESCE(TRIM(refresh_token_expires_at), '') <> ''
+                          AND refresh_token_expires_at <= ? THEN 1 ELSE 0 END) AS expiring_soon,
+                SUM(CASE WHEN COALESCE(TRIM(refresh_token_expires_at), '') = ''
+                          THEN 1 ELSE 0 END) AS unknown_expiry
+            FROM accounts
+            WHERE status = 'active'
+              AND COALESCE(account_type, 'outlook') = 'outlook'
+              AND COALESCE(TRIM(client_id), '') <> ''
+              AND COALESCE(TRIM(refresh_token), '') <> ''
+            ''',
+            (expiry_threshold,),
+        ).fetchone()
+
+        return jsonify({
+            'success': True,
+            'stats': {
+                'upload': {
+                    'total': upload_total,
+                    'authorized': upload_authorized,
+                    'unauthorized': upload_total - upload_authorized,
+                    'authorized_percent': _dashboard_authorized_percent(upload_authorized, upload_total),
+                    'added_today': int(upload_row['added_today'] or 0),
+                    'authorized_today': int(upload_row['authorized_today'] or 0),
+                },
+                'accounts': {
+                    'total': accounts_total,
+                    'active': int(accounts_row['active'] or 0),
+                    'inactive': int(accounts_row['inactive'] or 0),
+                    'with_token': accounts_with_token,
+                    'without_token': accounts_total - accounts_with_token,
+                    'authorized_percent': _dashboard_authorized_percent(accounts_with_token, accounts_total),
+                    'groups': int(accounts_row['group_count'] or 0),
+                },
+                'top_groups': [
+                    {
+                        'id': int(row['id']),
+                        'name': row['name'],
+                        'account_count': int(row['account_count'] or 0),
+                    }
+                    for row in top_group_rows
+                ],
+                'refresh': {
+                    'mode': mode,
+                    'mode_label': mode_label,
+                    'legacy_enabled': legacy_enabled,
+                    'expires_within_days': expires_within_days,
+                    'expiring_soon': int(expiry_row['expiring_soon'] or 0),
+                    'unknown_expiry': int(expiry_row['unknown_expiry'] or 0),
+                },
+                'generated_at': datetime.now(get_app_timezone_info()).strftime('%Y-%m-%d %H:%M:%S'),
+            },
+        })
+    except Exception as exc:
+        return jsonify({'success': False, 'error': f'获取仪表盘统计失败：{exc}'}), 500

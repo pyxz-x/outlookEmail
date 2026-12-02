@@ -772,11 +772,14 @@ class OutlookUploadFrontendStructureTests(unittest.TestCase):
         html = (ROOT_DIR / 'templates' / 'partials' / 'index' / 'dialogs-management.html').read_text(encoding='utf-8')
         js = (ROOT_DIR / 'static' / 'js' / 'index' / '12-outlook-upload-accounts.js').read_text(encoding='utf-8')
 
-        self.assertIn('id="uploadAccountsAuthStatusFilter"', html)
-        self.assertIn('<option value="all">全部</option>', html)
-        self.assertIn('<option value="unauthorized">未授权</option>', html)
-        self.assertIn('<option value="authorized">已授权</option>', html)
-        self.assertIn('authStatus: \'all\'', js)
+        # 「Outlook邮箱授权」弹窗固定只展示未授权账号，状态筛选下拉已移除
+        self.assertNotIn('id="uploadAccountsAuthStatusFilter"', html)
+        self.assertNotIn('<option value="all">全部</option>', html)
+        self.assertIn('id="uploadAccountsScopeHint"', html)
+        self.assertIn('仅显示未授权账号', html)
+        self.assertIn("const UPLOAD_ACCOUNTS_LIST_AUTH_STATUS = 'unauthorized';", js)
+        self.assertIn('authStatus: UPLOAD_ACCOUNTS_LIST_AUTH_STATUS,', js)
+        self.assertIn('uploadAccountsState.authStatus = UPLOAD_ACCOUNTS_LIST_AUTH_STATUS;', js)
         self.assertIn('auth_status: uploadAccountsState.authStatus', js)
         self.assertIn('function handleUploadAccountsAuthStatusChange(value)', js)
         status_handler = js.split('function handleUploadAccountsAuthStatusChange(value)', 1)[1].split(

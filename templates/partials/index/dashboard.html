@@ -1,0 +1,37 @@
+    <!-- 仪表盘模块（独立模块，默认折叠，由顶部操作栏的「仪表盘」按钮展开） -->
+    <section class="dashboard-panel" id="dashboardPanel" hidden aria-label="仪表盘">
+        <div class="dashboard-panel__head">
+            <div class="dashboard-panel__title">
+                <span class="dashboard-panel__kicker">Dashboard</span>
+                <h3>仪表盘</h3>
+                <span class="dashboard-panel__updated" id="dashboardUpdatedAt"></span>
+            </div>
+            <div class="dashboard-panel__actions">
+                <button class="dashboard-action-btn" type="button" id="dashboardRefreshBtn"
+                    onclick="loadDashboardStats({ force: true })">刷新数据</button>
+                <button class="dashboard-action-btn" type="button"
+                    onclick="toggleDashboardPanel(false)">收起</button>
+            </div>
+        </div>
+        <div class="dashboard-panel__error" id="dashboardError" hidden></div>
+        <div class="dashboard-panel__loading" id="dashboardLoading" hidden>正在加载仪表盘数据…</div>
+        <div class="dashboard-panel__body">
+            <div class="dashboard-kpis" id="dashboardKpis"></div>
+            <div class="dashboard-side">
+                <div class="dashboard-card">
+                    <div class="dashboard-card__head">
+                        <h4>账号分布</h4>
+                        <span class="dashboard-card__hint">按分组（前 8）</span>
+                    </div>
+                    <div class="dashboard-card__body" id="dashboardTopGroups"></div>
+                </div>
+                <div class="dashboard-card">
+                    <div class="dashboard-card__head">
+                        <h4>授权与刷新</h4>
+                        <span class="dashboard-card__hint">Token 状态</span>
+                    </div>
+                    <div class="dashboard-card__body" id="dashboardRefreshInfo"></div>
+                </div>
+            </div>
+        </div>
+    </section>

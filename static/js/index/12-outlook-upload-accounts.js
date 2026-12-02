@@ -5,13 +5,14 @@
         const UPLOAD_ACCOUNTS_PAGE_SIZE_DEFAULT = 20;
         const UPLOAD_ACCOUNTS_PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
         const UPLOAD_ACCOUNTS_PAGE_SIZE_STORAGE_KEY = 'outlook_upload_account_page_size';
-        const UPLOAD_ACCOUNTS_AUTH_STATUS_OPTIONS = ['all', 'authorized', 'unauthorized'];
+        // 「Outlook邮箱授权」弹窗只列出尚未授权过的账号（授权成功后会从该列表消失）
+        const UPLOAD_ACCOUNTS_LIST_AUTH_STATUS = 'unauthorized';
 
         const uploadAccountsState = {
             page: 1,
             pageSize: UPLOAD_ACCOUNTS_PAGE_SIZE_DEFAULT,
             keyword: '',
-            authStatus: 'all',
+            authStatus: UPLOAD_ACCOUNTS_LIST_AUTH_STATUS,
             total: 0,
             totalPages: 1,
             loading: false,
@@ -62,16 +63,16 @@
         }
 
         function normalizeUploadAccountsAuthStatus(value) {
-            const normalized = String(value || '').trim().toLowerCase();
-            return UPLOAD_ACCOUNTS_AUTH_STATUS_OPTIONS.includes(normalized)
-                ? normalized
-                : 'all';
+            // 「Outlook邮箱授权」弹窗固定只展示未授权账号，忽略外部传入的状态值
+            void value;
+            return UPLOAD_ACCOUNTS_LIST_AUTH_STATUS;
         }
 
         function syncUploadAccountsAuthStatusFilter() {
-            const select = document.getElementById('uploadAccountsAuthStatusFilter');
-            if (select) {
-                select.value = normalizeUploadAccountsAuthStatus(uploadAccountsState.authStatus);
+            uploadAccountsState.authStatus = UPLOAD_ACCOUNTS_LIST_AUTH_STATUS;
+            const hint = document.getElementById('uploadAccountsScopeHint');
+            if (hint) {
+                hint.textContent = '仅显示未授权账号';
             }
         }
 
@@ -638,7 +639,7 @@
         function showOutlookUploadAccountsModal() {
             uploadAccountsState.page = 1;
             uploadAccountsState.keyword = '';
-            uploadAccountsState.authStatus = 'all';
+            uploadAccountsState.authStatus = UPLOAD_ACCOUNTS_LIST_AUTH_STATUS;
             uploadAccountsState.selectedIds.clear();
             uploadAccountsState.batchAuthQueue = [];
             uploadAccountsState.batchAuthRunning = false;
@@ -927,7 +928,9 @@
             graphAuthState.email = email;
             graphAuthState.secretLength = Number(passwordLength) || 0;
             graphAuthState.running = true;
-            const authMode = getGraphAuthMode();
+            // 自动授权（browser 引擎）固定使用 GraphAPI，忽略弹窗里的 IMAP 模式选择
+            const requestedAuthMode = getGraphAuthMode();
+            const authMode = engine === 'browser' ? 'graph' : requestedAuthMode;
             const authModeLabel = getGraphAuthModeLabel(authMode);
 
             setUploadAuthButtonsDisabled(true);
@@ -956,9 +959,12 @@
             try {
                 appendGraphAuthLog('邮箱: ' + email);
                 appendGraphAuthLog('密码: ' + '*'.repeat(Math.max(6, graphAuthState.secretLength)));
-                appendGraphAuthLog('授权模式: ' + authModeLabel);
+                appendGraphAuthLog('授权模式: ' + authModeLabel + (engine === 'browser' ? '（自动授权固定 GraphAPI）' : ''));
                 if (engine === 'browser') {
                     appendGraphAuthLog('授权方式: 本机浏览器自动填写（将打开新窗口）');
+                    if (requestedAuthMode !== 'graph') {
+                        appendGraphAuthLog('已忽略选择的 IMAP 模式：自动授权统一走 GraphAPI');
+                    }
                 }
                 appendGraphAuthLog('');
                 appendGraphAuthLog('正在创建授权任务...');

@@ -262,6 +262,149 @@ class BrowserWorkerTests(unittest.TestCase):
         self.assertEqual(events[-1].get('success'), False)
 
 
+    def test_worker_forces_graph_scope_even_when_imap_requested(self):
+        """自动授权固定使用 GraphAPI：即使请求 imap，也必须用 Graph scope + common 权威。"""
+        import queue as queue_module
+
+        output_queue = queue_module.Queue()
+        captured = {}
+
+        def fake_browser_authorize(email, password, **kwargs):
+            captured.update(kwargs)
+            return {
+                'success': True,
+                'code': 'browser-code',
+                'redirect_uri': kwargs.get('redirect_uri'),
+                'client_id': kwargs.get('client_id'),
+                'scope': kwargs.get('scope'),
+                'authority': kwargs.get('authority'),
+            }
+
+        with patch.object(web_outlook_app, 'browser_authorize_outlook', fake_browser_authorize), \
+                patch.object(web_outlook_app, 'exchange_graph_authorization_code', return_value={
+                    'success': True,
+                    'refresh_token': 'rt-graph-forced',
+                }), patch.object(web_outlook_app, 'test_refresh_token',
+                                 return_value=(True, '', None, 'graph')):
+            web_outlook_app.run_browser_oauth_task(self.account_id, output_queue, 'imap')
+
+        events = self._drain(output_queue)
+        self.assertEqual(captured.get('scope'), web_outlook_app.GRAPH_EXTRACT_GRAPH_SCOPE)
+        self.assertEqual(captured.get('authority'), web_outlook_app.AUTO_AUTH_AUTHORITY)
+        self.assertEqual(web_outlook_app.AUTO_AUTH_AUTHORITY, 'common')
+        messages = ' '.join(str(event.get('message') or '') for event in events)
+        self.assertIn('自动授权固定使用 GraphAPI', messages)
+        self.assertIn('已忽略弹窗中选择的 IMAP 授权模式', messages)
+        self.assertTrue(any(event.get('type') == 'success' for event in events), events)
+
+    def test_worker_passes_configured_browser_path(self):
+        """设置里的浏览器驱动路径会透传给浏览器启动逻辑。"""
+        import queue as queue_module
+
+        output_queue = queue_module.Queue()
+        captured = {}
+        configured_path = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
+
+        def fake_browser_authorize(email, password, **kwargs):
+            captured.update(kwargs)
+            return {'success': False, 'error': '测试中止', 'details': ''}
+
+        with self.app.app_context():
+            web_outlook_app.set_setting('outlook_auto_auth_browser_path', configured_path)
+            web_outlook_app.get_db().commit()
+
+        with patch.object(web_outlook_app, 'browser_authorize_outlook', fake_browser_authorize):
+            web_outlook_app.run_browser_oauth_task(self.account_id, output_queue, 'graph')
+
+        events = self._drain(output_queue)
+        self.assertEqual(captured.get('browser_path'), configured_path)
+        messages = ' '.join(str(event.get('message') or '') for event in events)
+        self.assertIn(configured_path, messages)
+
+
+class AutoAuthGraphSettingsTests(unittest.TestCase):
+    """自动授权固定 GraphAPI 的链接与设置项。"""
+
+    def setUp(self):
+        self.app = web_outlook_app.app
+        self.app.config['TESTING'] = True
+        self.app.config['WTF_CSRF_ENABLED'] = False
+        self.client = self.app.test_client()
+        with self.client.session_transaction() as session:
+            session['logged_in'] = True
+        with self.app.app_context():
+            web_outlook_app.init_db()
+
+    def test_authorize_url_matches_fixed_graph_link(self):
+        url = web_outlook_app.build_graph_authorize_url(
+            web_outlook_app.OAUTH_CLIENT_ID,
+            web_outlook_app.OAUTH_REDIRECT_URI,
+            web_outlook_app.GRAPH_EXTRACT_GRAPH_SCOPE,
+            web_outlook_app.AUTO_AUTH_AUTHORITY,
+        )
+        expected = (
+            'https://login.microsoftonline.com/common/oauth2/v2.0/authorize'
+            '?client_id=9e5f94bc-e8a4-4e73-b8be-63364c29d753'
+            '&response_type=code'
+            '&redirect_uri=http%3A%2F%2Flocalhost%3A8080'
+            '&response_mode=query'
+            '&scope=offline_access+https%3A%2F%2Fgraph.microsoft.com%2FMail.Read'
+            '+https%3A%2F%2Fgraph.microsoft.com%2FMail.ReadWrite'
+            '+https%3A%2F%2Fgraph.microsoft.com%2FMail.Send'
+            '+https%3A%2F%2Fgraph.microsoft.com%2FUser.Read'
+            '&state=12345'
+        )
+        self.assertEqual(url, expected)
+
+    def test_settings_expose_and_persist_browser_path(self):
+        payload = self.client.get('/api/settings').get_json()
+        self.assertIn('outlook_auto_auth_browser_path', payload['settings'])
+
+        response = self.client.put('/api/settings', json={
+            'outlook_auto_auth_browser_path': '  C:\\Chrome\\chrome.exe  ',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.get_json()['success'])
+        with self.app.app_context():
+            self.assertEqual(
+                web_outlook_app.get_setting('outlook_auto_auth_browser_path'),
+                'C:\\Chrome\\chrome.exe',
+            )
+
+        # 超过 500 字符的路径应被拒绝，且不覆盖已保存值
+        response = self.client.put('/api/settings', json={
+            'outlook_auto_auth_browser_path': 'x' * 501,
+        })
+        self.assertFalse(response.get_json()['success'])
+        with self.app.app_context():
+            self.assertEqual(
+                web_outlook_app.get_setting('outlook_auto_auth_browser_path'),
+                'C:\\Chrome\\chrome.exe',
+            )
+
+    def test_frontend_marks_browser_engine_as_graph_and_exposes_setting(self):
+        template_path = os.path.join(
+            PROJECT_ROOT, 'templates', 'partials', 'index', 'dialogs-management.html'
+        )
+        with open(template_path, encoding='utf-8') as handle:
+            template = handle.read()
+        self.assertIn('data-target="settingsAutoAuthSection"', template)
+        self.assertIn('id="settingsAutoAuthBrowserPath"', template)
+        self.assertIn('id="settingsAutoAuthBrowserStatus"', template)
+
+        with open(os.path.join(PROJECT_ROOT, 'static', 'js', 'index', '07-settings.js'),
+                  encoding='utf-8') as handle:
+            settings_js = handle.read()
+        self.assertIn('function updateAutoAuthBrowserStatus', settings_js)
+        self.assertIn('settingsAutoAuthBrowserPath', settings_js)
+        self.assertIn("settings.outlook_auto_auth_browser_path", settings_js)
+
+        with open(os.path.join(PROJECT_ROOT, 'static', 'js', 'index',
+                               '12-outlook-upload-accounts.js'), encoding='utf-8') as handle:
+            upload_js = handle.read()
+        self.assertIn("engine === 'browser' ? 'graph' : requestedAuthMode", upload_js)
+
+
 class FrontendEntryTests(unittest.TestCase):
     def test_row_renders_browser_auto_auth_button(self):
         js_path = os.path.join(PROJECT_ROOT, 'static', 'js', 'index', '12-outlook-upload-accounts.js')
@@ -345,7 +488,7 @@ class BrowserAutoFillIntegrationTests(unittest.TestCase):
         except Exception:
             raise unittest.SkipTest('未安装 playwright，跳过浏览器自动填写测试')
 
-    def _headless_launch(self, playwright, proxy_url=''):
+    def _headless_launch(self, playwright, proxy_url='', browser_path=''):
         errors = []
         for channel in ('chrome', 'msedge'):
             try:

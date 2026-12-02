@@ -41,6 +41,18 @@
             return el ? el.value.trim() : null;
         }
 
+        // 自动授权浏览器路径状态提示（留空表示自动查找 Chrome / Edge）
+        function updateAutoAuthBrowserStatus(browserPath) {
+            const statusEl = document.getElementById('settingsAutoAuthBrowserStatus');
+            if (!statusEl) return;
+            const value = String(browserPath || '').trim();
+            if (!value) {
+                statusEl.textContent = '当前未设置浏览器路径：自动授权时会自动查找本机 Chrome / Edge。';
+                return;
+            }
+            statusEl.textContent = `当前浏览器路径：${value}（启动失败时会自动回退到 Chrome / Edge）。`;
+        }
+
         function syncForwardExecutionModeUI() {
             const modeEl = document.getElementById('forwardExecutionMode');
             const workersEl = document.getElementById('forwardParallelWorkers');
@@ -1633,6 +1645,11 @@
                     document.getElementById('settingsShowAccountSortOrder').checked = String(data.settings.show_account_sort_order) === 'true';
                     document.getElementById('settingsShowGroupId').checked = String(data.settings.show_group_id) !== 'false';
                     document.getElementById('settingsShowProjectManagement').checked = String(data.settings.show_project_management) === 'true';
+                    const autoAuthBrowserPathEl = document.getElementById('settingsAutoAuthBrowserPath');
+                    if (autoAuthBrowserPathEl) {
+                        autoAuthBrowserPathEl.value = String(data.settings.outlook_auto_auth_browser_path || '');
+                        updateAutoAuthBrowserStatus(autoAuthBrowserPathEl.value);
+                    }
                     const retentionEnabled = parseSettingsBoolean(data.settings.normal_mail_local_retention_enabled);
                     const retentionToggleEl = document.getElementById('normalMailLocalRetentionEnabled');
                     if (retentionToggleEl) retentionToggleEl.checked = retentionEnabled;
@@ -1706,6 +1723,8 @@
             const showAccountSortOrder = !!document.getElementById('settingsShowAccountSortOrder')?.checked;
             const showGroupId = !!document.getElementById('settingsShowGroupId')?.checked;
             const showProjectManagement = !!document.getElementById('settingsShowProjectManagement')?.checked;
+            const autoAuthBrowserPathEl = document.getElementById('settingsAutoAuthBrowserPath');
+            const autoAuthBrowserPath = autoAuthBrowserPathEl ? String(autoAuthBrowserPathEl.value || '').trim() : null;
             const retentionToggleEl = document.getElementById('normalMailLocalRetentionEnabled');
             const retentionToggleAvailable = !!retentionToggleEl;
             const normalMailLocalRetentionEnabled = retentionToggleAvailable
@@ -1893,6 +1912,9 @@
             settings.show_account_sort_order = showAccountSortOrder;
             settings.show_group_id = showGroupId;
             settings.show_project_management = showProjectManagement;
+            if (autoAuthBrowserPathEl) {
+                settings.outlook_auto_auth_browser_path = autoAuthBrowserPathEl.value.trim();
+            }
             if (retentionToggleAvailable) {
                 settings.normal_mail_local_retention_enabled = normalMailLocalRetentionEnabled;
             }
@@ -1975,6 +1997,9 @@
             setShowAccountSortOrder(showAccountSortOrder);
             setShowGroupId(showGroupId);
             setShowProjectManagement(showProjectManagement);
+            if (autoAuthBrowserPathEl) {
+                updateAutoAuthBrowserStatus(autoAuthBrowserPathEl.value);
+            }
             setMailFetchTimeoutSeconds(mailFetchTimeoutSeconds);
             setNormalMailLocalRetentionEnabled(normalMailLocalRetentionEnabled);
             if (wasRetentionEnabled && !normalMailLocalRetentionEnabled

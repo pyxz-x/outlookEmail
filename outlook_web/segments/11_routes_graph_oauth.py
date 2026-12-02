@@ -36,6 +36,13 @@ GRAPH_EXTRACT_SCOPE_BY_MODE = {
     "graph": GRAPH_EXTRACT_GRAPH_SCOPE,
 }
 
+# 「自动授权」（browser 引擎）固定使用 GraphAPI：common 权威 + Graph scope + state=12345，
+# 与「🔑 手动 Graph 授权并保存 Outlook 账号」生成的链接一致，便于用户对照排查。
+AUTO_AUTH_AUTHORITY = os.getenv("OUTLOOK_AUTO_AUTH_AUTHORITY", "common")
+AUTO_AUTH_STATE = os.getenv("OUTLOOK_AUTO_AUTH_STATE", "12345")
+# 设置项：自动授权使用的浏览器可执行文件路径（留空则自动查找 Chrome/Edge）
+AUTO_AUTH_BROWSER_PATH_SETTING = "outlook_auto_auth_browser_path"
+
 # Backward-compatible aliases for existing docs/tests.
 GRAPH_CLIENT_ID = OAUTH_CLIENT_ID
 GRAPH_REDIRECT_URI = OAUTH_REDIRECT_URI
@@ -88,15 +95,23 @@ def make_graph_oauth_response(success: bool, error: str = "", details: str = "",
 
 
 def build_graph_authorize_url(client_id: str, redirect_uri: str, scope: str,
-                              authority: str) -> str:
-    return (
+                              authority: str, state: str = AUTO_AUTH_STATE) -> str:
+    """构造 Microsoft 授权链接。
+
+    参数顺序与编码方式与「🔑 手动 Graph 授权并保存 Outlook 账号」生成的链接保持一致
+    （scope 用 `+` 分隔、`/` 编码为 %2F），便于用户对照排查。
+    """
+    url = (
         f"https://login.microsoftonline.com/{authority}/oauth2/v2.0/authorize"
         f"?client_id={urllib.parse.quote(client_id, safe='')}"
         f"&response_type=code"
         f"&redirect_uri={urllib.parse.quote(redirect_uri, safe='')}"
-        f"&scope={urllib.parse.quote(scope)}"
         f"&response_mode=query"
+        f"&scope={urllib.parse.quote_plus(scope)}"
     )
+    if state:
+        url += f"&state={urllib.parse.quote(state, safe='')}"
+    return url
 
 
 def make_light_response(url: str, text: str = "", status_code: int = 200):
@@ -735,11 +750,26 @@ def _playwright_proxy_settings(proxy_url: str) -> Optional[Dict[str, str]]:
     return proxy
 
 
-def _launch_browser_for_oauth(playwright: Any, proxy_url: str = "") -> Any:
-    """启动一个可见的 Chrome/Edge 窗口，优先系统 Chrome，其次 Edge。"""
+def _launch_browser_for_oauth(playwright: Any, proxy_url: str = "", browser_path: str = "") -> Any:
+    """启动一个可见的 Chrome/Edge 窗口。
+
+    优先使用设置里指定的浏览器可执行文件路径（browser_path）；
+    未配置或该路径启动失败时，依次尝试系统 Chrome、Edge 与常见安装路径。
+    """
     proxy = _playwright_proxy_settings(proxy_url)
     launch_args = ["--disable-blink-features=AutomationControlled", "--start-maximized"]
     errors = []
+    configured = str(browser_path or "").strip().strip('"')
+    if configured:
+        try:
+            return playwright.chromium.launch(
+                executable_path=configured,
+                headless=False,
+                proxy=proxy,
+                args=launch_args,
+            )
+        except Exception as exc:
+            errors.append(f"{configured}: {exc}")
     for channel in ("chrome", "msedge"):
         try:
             return playwright.chromium.launch(
@@ -808,7 +838,7 @@ def browser_authorize_outlook(email: str, password: str, *, client_id: str, redi
                               scope: str, authority: str, proxy_url: str = "",
                               log: Optional[Callable[[str], None]] = None,
                               timeout_seconds: int = BROWSER_OAUTH_LOGIN_TIMEOUT,
-                              authorize_url: str = "") -> Dict[str, Any]:
+                              authorize_url: str = "", browser_path: str = "") -> Dict[str, Any]:
     """打开可见浏览器自动登录 Microsoft，返回授权码（用于换 token）。"""
     try:
         from playwright.sync_api import sync_playwright  # type: ignore
@@ -845,7 +875,7 @@ def browser_authorize_outlook(email: str, password: str, *, client_id: str, redi
     browser = None
     try:
         with sync_playwright() as playwright:
-            browser = _launch_browser_for_oauth(playwright, proxy_url)
+            browser = _launch_browser_for_oauth(playwright, proxy_url, browser_path)
             context = browser.new_context(locale="zh-CN", viewport={"width": 1280, "height": 900})
             try:
                 # 用 glob 前缀匹配，确保带 ?code=... 的回调也能被拦截
@@ -1069,7 +1099,9 @@ def run_browser_oauth_task(account_id: int, output_queue: "queue.Queue[Dict[str,
 
     with app.app_context():
         try:
-            mode = normalize_graph_oauth_mode(mode)
+            requested_mode = normalize_graph_oauth_mode(mode)
+            # 自动授权固定使用 GraphAPI（common 权威 + Graph scope），忽略 IMAP 模式选择
+            mode = "graph"
             upload_row = get_upload_account_for_graph_auth(account_id)
             if not upload_row:
                 emit({"type": "error", "success": False, "mode": mode, "message": "上传账号不存在"})
@@ -1084,17 +1116,24 @@ def run_browser_oauth_task(account_id: int, output_queue: "queue.Queue[Dict[str,
                 return
 
             mode_label = graph_oauth_mode_label(mode)
-            scope = GRAPH_EXTRACT_SCOPE_BY_MODE[mode]
+            scope = GRAPH_EXTRACT_GRAPH_SCOPE
             proxy_config = get_upload_account_resolved_proxy_config(upload_row)
             auth_proxy_url = proxy_config.get("proxy_url", "") or ""
+            browser_path = str(get_setting(AUTO_AUTH_BROWSER_PATH_SETTING, "") or "").strip().strip('"')
             emit({
                 "type": "start",
                 "email": email,
                 "mode": mode,
                 "message": f"开始 {mode_label} 浏览器自动授权",
             })
-            log(f"授权模式: {mode_label}")
+            log(f"授权模式: {mode_label}（自动授权固定使用 GraphAPI）")
             log(f"授权 Scope: {scope}")
+            if requested_mode != "graph":
+                log("已忽略弹窗中选择的 IMAP 授权模式：自动授权统一走 GraphAPI")
+            if browser_path:
+                log(f"使用设置中的浏览器路径: {browser_path}")
+            else:
+                log("未设置浏览器路径，自动查找本机 Chrome/Edge")
             log("正在启动本机浏览器（Chrome/Edge），请勿关闭弹出的窗口")
             if auth_proxy_url:
                 log("使用上传账号/分组代理进行自动授权")
@@ -1105,9 +1144,10 @@ def run_browser_oauth_task(account_id: int, output_queue: "queue.Queue[Dict[str,
                 client_id=OAUTH_CLIENT_ID,
                 redirect_uri=OAUTH_REDIRECT_URI,
                 scope=scope,
-                authority=GRAPH_EXTRACT_AUTHORITY,
+                authority=AUTO_AUTH_AUTHORITY,
                 proxy_url=auth_proxy_url,
                 log=log,
+                browser_path=browser_path,
             )
             if not result.get("success"):
                 emit({
@@ -1125,7 +1165,7 @@ def run_browser_oauth_task(account_id: int, output_queue: "queue.Queue[Dict[str,
                 client_id=str(result.get("client_id") or OAUTH_CLIENT_ID),
                 redirect_uri=str(result.get("redirect_uri") or OAUTH_REDIRECT_URI),
                 scope=str(result.get("scope") or scope),
-                authority=str(result.get("authority") or GRAPH_EXTRACT_AUTHORITY),
+                authority=str(result.get("authority") or AUTO_AUTH_AUTHORITY),
             )
             if not token_result.get("success"):
                 emit({
