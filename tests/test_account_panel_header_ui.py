@@ -6,16 +6,16 @@ ROOT_DIR = pathlib.Path(__file__).resolve().parents[1]
 
 
 class AccountPanelHeaderLayoutTests(unittest.TestCase):
-    """邮箱面板头部布局：4 按钮（刷新/授权/导入/⋯）+ 更多操作下拉菜单"""
+    """邮箱面板头部布局：3 按钮（刷新/授权/导入），「更多」下拉已移除"""
 
     def _read(self, *parts):
         return pathlib.Path(ROOT_DIR, *parts).read_text(encoding='utf-8')
 
-    def test_dynamic_render_uses_four_button_layout(self):
+    def test_dynamic_render_uses_three_button_layout(self):
         groups_js = self._read('static', 'js', 'index', '02-groups.js')
 
-        # 两个分支（普通分组/临时邮箱）都渲染 [刷新][主操作][导入][⋯]
-        self.assertEqual(groups_js.count('${renderAccountMoreDropdown()}'), 2)
+        # 两个分支（普通分组/临时邮箱）都不再渲染「更多」下拉
+        self.assertEqual(groups_js.count('${renderAccountMoreDropdown()}'), 0)
         self.assertIn('id="refreshAccountListBtn"', groups_js)
 
         # 批量选择/管理标签/极简展示不再作为独立头部按钮渲染
@@ -24,27 +24,27 @@ class AccountPanelHeaderLayoutTests(unittest.TestCase):
         self.assertNotIn('id="accountSelectionModeBtn"', groups_js)
         self.assertNotIn('id="accountMinimalBtn"', groups_js)
 
-    def test_more_dropdown_menu_items(self):
+    def test_more_dropdown_menu_removed(self):
         groups_js = self._read('static', 'js', 'index', '02-groups.js')
 
-        self.assertIn('navbar-dropdown account-more-dropdown', groups_js)
-        self.assertIn('id="accountMoreBtn"', groups_js)
-        self.assertIn('account-menu-item--selection', groups_js)
-        self.assertIn('account-menu-item--tags', groups_js)
-        self.assertIn('account-menu-item--minimal', groups_js)
-        self.assertIn('toggleAccountSelectionMode(); closeAccountMoreMenu()', groups_js)
-        self.assertIn('toggleAccountMinimalMode(); closeAccountMoreMenu()', groups_js)
-        self.assertIn('showTagManagementModal(); closeAccountMoreMenu()', groups_js)
+        self.assertNotIn('navbar-dropdown account-more-dropdown', groups_js)
+        self.assertNotIn('id="accountMoreBtn"', groups_js)
+        self.assertNotIn('account-menu-item--selection', groups_js)
+        self.assertNotIn('account-menu-item--tags', groups_js)
+        self.assertNotIn('account-menu-item--minimal', groups_js)
+        self.assertNotIn('closeAccountMoreMenu', groups_js)
+        self.assertNotIn('renderAccountMoreDropdown', groups_js)
+        self.assertNotIn('account-more-btn', groups_js)
 
     def test_static_template_matches_dynamic_layout(self):
         layout_html = self._read('templates', 'partials', 'index', 'layout.html')
 
         self.assertIn('id="refreshAccountListBtn"', layout_html)
-        self.assertIn('id="accountMoreBtn"', layout_html)
-        self.assertIn('account-more-dropdown', layout_html)
-        self.assertIn('account-menu-item--selection', layout_html)
-        self.assertIn('account-menu-item--minimal', layout_html)
-        self.assertIn('account-menu-item--tags', layout_html)
+        self.assertNotIn('id="accountMoreBtn"', layout_html)
+        self.assertNotIn('account-more-dropdown', layout_html)
+        self.assertNotIn('account-menu-item--selection', layout_html)
+        self.assertNotIn('account-menu-item--minimal', layout_html)
+        self.assertNotIn('account-menu-item--tags', layout_html)
 
         # 旧的独立按钮与分组包裹已移除
         self.assertNotIn('accountSelectionModeBtn', layout_html)
@@ -75,11 +75,13 @@ class AccountPanelHeaderLayoutTests(unittest.TestCase):
     def test_css_dot_and_menu_item_styles(self):
         panel_css = self._read('static', 'css', 'index', '04-account-panel.css')
 
-        self.assertIn('.account-more-btn.has-active::after', panel_css)
+        self.assertNotIn('.account-more-btn.has-active::after', panel_css)
         self.assertIn('.account-menu-item.active', panel_css)
         self.assertIn('.account-menu-item-check', panel_css)
-        # 点击展开：禁用 hover 展开
-        self.assertIn('.account-more-dropdown:hover .navbar-dropdown-menu', panel_css)
+        # 「更多」下拉已移除
+        self.assertNotIn('.account-more-dropdown:hover .navbar-dropdown-menu', panel_css)
+        # 绿色小圆点缩小到 6px
+        self.assertIn('width: 6px;', panel_css)
         # 旧的独立按钮激活样式与分组包裹样式已删除
         self.assertNotIn('.account-selection-mode-btn.active', panel_css)
         self.assertNotIn('.panel-action-subgroup', panel_css)

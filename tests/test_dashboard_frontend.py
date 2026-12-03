@@ -30,13 +30,15 @@ class TopActionBarLayoutTests(unittest.TestCase):
         header_block = layout[header_start:header_start + layout[header_start:].index('\n            <div class="account-toolbar">')]
         self.assertNotIn('account-panel-header-actions', header_block)
 
-        # 四个按钮仍在模板中，只是搬到了顶部操作栏里
+        # 三个按钮仍在模板中，只是搬到了顶部操作栏里
         bar_start = layout.index('id="topActionBar"')
         bar_block = layout[bar_start:]
         self.assertIn('account-panel-header-actions', bar_block)
         for marker in ('id="refreshAccountListBtn"', 'showGetRefreshTokenModal()',
-                       'showAddAccountModal()', 'id="accountMoreBtn"'):
+                       'showAddAccountModal()'):
             self.assertIn(marker, bar_block)
+        # 「更多」按钮已移除
+        self.assertNotIn('id="accountMoreBtn"', bar_block)
 
     def test_dynamic_header_still_targets_actions_container(self):
         groups_js = self._read('static', 'js', 'index', '02-groups.js')
