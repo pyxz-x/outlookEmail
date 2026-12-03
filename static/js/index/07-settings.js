@@ -1824,13 +1824,17 @@
             const webdavBackupChanged = hasWebdavBackupSettingsChanged(webdavBackupSettings);
             const webdavBackupVerifyPassword = document.getElementById('webdavBackupVerifyPassword')?.value || '';
 
-            if (Number.isNaN(days) || days < 1 || days > 90) {
-                showToast('刷新周期必须在 1-90 天之间', 'error');
-                return;
-            }
-            if (Number.isNaN(delay) || delay < 0 || delay > 60) {
-                showToast('刷新间隔必须在 0-60 秒之间', 'error');
-                return;
+            // 「刷新周期/刷新间隔」属于已移除的「刷新策略」区块：仅当这些旧字段仍存在时才校验，
+            // 否则字段缺失会让 days/delay 恒为 NaN，导致设置页任何保存都被误拦。
+            if (legacyRefreshFieldsAvailable) {
+                if (Number.isNaN(days) || days < 1 || days > 90) {
+                    showToast('刷新周期必须在 1-90 天之间', 'error');
+                    return;
+                }
+                if (Number.isNaN(delay) || delay < 0 || delay > 60) {
+                    showToast('刷新间隔必须在 0-60 秒之间', 'error');
+                    return;
+                }
             }
             if (!isValidAppTimeZone(appTimeZone)) {
                 showToast('Invalid time zone', 'error');

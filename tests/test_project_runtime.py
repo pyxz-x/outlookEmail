@@ -2971,6 +2971,25 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         self.assertIn('.auth-status-dot {', panel_css)
         self.assertIn('background-color: #16a34a;', panel_css)
 
+    def test_settings_save_skips_refresh_interval_validation_without_legacy_section(self):
+        settings_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '07-settings.js').read_text(encoding='utf-8')
+
+        # 「刷新策略」区块已从设置页移除：旧字段缺失时不能再校验刷新周期/刷新间隔，
+        # 否则 days/delay 恒为 NaN，保存任何设置都会被「刷新周期必须在 1-90 天之间」拦下。
+        self.assertIn(
+            "if (legacyRefreshFieldsAvailable) {\n"
+            "                if (Number.isNaN(days) || days < 1 || days > 90) {",
+            settings_js,
+        )
+        guarded_block = settings_js.split('if (legacyRefreshFieldsAvailable) {\n                if (Number.isNaN(days)', 1)[1].split('\n            }', 1)[0]
+        self.assertIn('刷新周期必须在 1-90 天之间', guarded_block)
+        self.assertIn('刷新间隔必须在 0-60 秒之间', guarded_block)
+        day_checks = [
+            line for line in settings_js.splitlines()
+            if 'if (Number.isNaN(days) || days < 1 || days > 90) {' in line
+        ]
+        self.assertEqual(day_checks, ['                if (Number.isNaN(days) || days < 1 || days > 90) {'])
+
     def test_settings_sidebar_orders_remaining_sections_and_hides_temp_mail(self):
         settings_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
 
