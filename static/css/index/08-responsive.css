@@ -168,9 +168,17 @@
             }
 
             /* 窄屏/触屏没有悬浮动作：分组操作按钮常显 */
+            /* 触屏没有悬浮动作：按钮常显并回到正常流，邮箱数照常显示 */
             .group-actions {
+                position: static;
+                transform: none;
                 opacity: 1;
                 pointer-events: auto;
+            }
+
+            .group-item:hover .group-count,
+            .group-item:focus-within .group-count {
+                opacity: 1;
             }
 
             .group-row-2 {

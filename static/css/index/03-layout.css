@@ -361,14 +361,17 @@
             color: #3730a3;
         }
 
-        /* 编辑/删除按钮紧随邮箱数之后，鼠标悬浮在分组行上时才显示 */
+        /* 编辑/删除按钮悬浮时覆盖在邮箱数的位置上（邮箱数隐藏，位置不变） */
         .group-actions {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
             display: flex;
             align-items: center;
             justify-content: flex-end;
             gap: 2px;
-            flex: 0 0 auto;
-            /* 预留固定宽度，保证各行「数量」对齐在同一列 */
+            /* 固定宽度，保证各行邮箱数与按钮对齐在同一列 */
             min-width: 46px;
             padding-left: 2px;
             opacity: 0;
@@ -380,6 +383,12 @@
         .group-item:focus-within .group-actions {
             opacity: 1;
             pointer-events: auto;
+        }
+
+        .group-item:hover .group-count,
+        .group-item:focus-within .group-count {
+            /* 按钮占用同一位置时让出邮箱数，避免两者重叠 */
+            opacity: 0;
         }
 
         .group-action-btn {
