@@ -1826,7 +1826,8 @@ def upsert_upload_account_for_auto_auth(email: str, password: str,
     """显式重新入队 helper：供内部"加入自动授权"路径调用。
 
     - 邮箱不存在时新增记录（source = 'auto_auth'）。
-    - 邮箱已存在时覆盖加密密码、备注、来源、目标分组/代理/标签，并重置 is_authorized = 0、status = 'active'。
+    - 邮箱已存在时覆盖加密密码、备注、来源、目标分组/代理/标签，并重置为 status = 'active'；
+      is_authorized 按正式账号表是否已持有 refresh_token 维护（有 token 则保持已授权）。
     - 不改变 ``add_upload_account()`` 的默认 duplicate 行为。
     - 不在本函数内 commit，由调用方统一提交。
     - 返回 ``{'email', 'status': 'added'|'updated', 'id'}``。
@@ -1842,6 +1843,12 @@ def upsert_upload_account_for_auto_auth(email: str, password: str,
 
     db = get_db()
     encrypted_password = encrypt_data(raw_password)
+    # 正式账号表里已有同邮箱且持有 refresh_token 时保持「已授权」，与上传表的读口径一致。
+    token_row = db.execute(
+        "SELECT 1 FROM accounts WHERE email = ? AND COALESCE(TRIM(refresh_token), '') <> '' LIMIT 1",
+        (normalized_email,),
+    ).fetchone()
+    keep_authorized = 1 if token_row else 0
     existing = db.execute(
         'SELECT id FROM outlook_upload_accounts WHERE email = ? LIMIT 1',
         (normalized_email,),
@@ -1855,7 +1862,7 @@ def upsert_upload_account_for_auto_auth(email: str, password: str,
             SET password = ?,
                 remark = ?,
                 source = 'auto_auth',
-                is_authorized = 0,
+                is_authorized = ?,
                 status = 'active',
                 group_id = ?,
                 proxy_url = ?,
@@ -1866,6 +1873,7 @@ def upsert_upload_account_for_auto_auth(email: str, password: str,
             (
                 encrypted_password,
                 remark or '',
+                keep_authorized,
                 resolved_group_id,
                 normalized_proxy,
                 encoded_tag_ids,
@@ -1885,12 +1893,13 @@ def upsert_upload_account_for_auto_auth(email: str, password: str,
         '''
         INSERT INTO outlook_upload_accounts
             (email, password, remark, source, is_authorized, status, group_id, proxy_url, tag_ids)
-        VALUES (?, ?, ?, 'auto_auth', 0, 'active', ?, ?, ?)
+        VALUES (?, ?, ?, 'auto_auth', ?, 'active', ?, ?, ?)
         ''',
         (
             normalized_email,
             encrypted_password,
             remark or '',
+            keep_authorized,
             resolved_group_id,
             normalized_proxy,
             encoded_tag_ids,
@@ -1973,9 +1982,22 @@ def upsert_upload_accounts_for_auto_auth(entries: List[Dict[str, Any]],
         for row in rows:
             existing_emails.add(normalize_upload_email(dict(row).get('email')))
 
+    # 正式账号表里已有同邮箱且持有 refresh_token 的，入队/重新入队时保持「已授权」，
+    # 否则会把已经授权成功的账号重新标成未授权（本次 bug 的根因）。
+    authorized_emails = set()
+    for chunk_emails in chunk_account_ids(emails, 500):
+        placeholders = ','.join('?' * len(chunk_emails))
+        rows = database.execute(
+            f"SELECT email FROM accounts WHERE email IN ({placeholders})"
+            " AND COALESCE(TRIM(refresh_token), '') <> ''",
+            chunk_emails,
+        ).fetchall()
+        for row in rows:
+            authorized_emails.add(normalize_upload_email(dict(row).get('email')))
+
     for chunk_items in chunk_account_ids(prepared, _auto_auth_upsert_chunk_size(database)):
         values_sql = ',\n            '.join(
-            "(?, ?, ?, 'auto_auth', 0, 'active', ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            "(?, ?, ?, 'auto_auth', ?, 'active', ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
             for _ in chunk_items
         )
         params: List[Any] = []
@@ -1984,6 +2006,7 @@ def upsert_upload_accounts_for_auto_auth(entries: List[Dict[str, Any]],
                 item['email'],
                 item['password'],
                 item['remark'],
+                1 if item['email'] in authorized_emails else 0,
                 item['group_id'],
                 item['proxy_url'],
                 item['tag_ids'],
@@ -1998,7 +2021,7 @@ def upsert_upload_accounts_for_auto_auth(entries: List[Dict[str, Any]],
                 password = excluded.password,
                 remark = excluded.remark,
                 source = 'auto_auth',
-                is_authorized = 0,
+                is_authorized = excluded.is_authorized,
                 status = 'active',
                 group_id = excluded.group_id,
                 proxy_url = excluded.proxy_url,
@@ -2080,7 +2103,12 @@ def serialize_upload_account_row(row: Any, tags: Optional[List[Dict]] = None) ->
         'password': plain_password,
         'has_password': bool(plain_password),
         'password_length': len(plain_password),
-        'is_authorized': bool(data.get('is_authorized')),
+        # 优先使用 SQL 计算出的「有效授权」列，缺失时回退到上传表自身标记。
+        'is_authorized': bool(
+            data.get('effective_authorized')
+            if 'effective_authorized' in data
+            else data.get('is_authorized')
+        ),
         'status': data.get('status') or '',
         'remark': data.get('remark') or '',
         'source': data.get('source') or '',
@@ -2197,6 +2225,44 @@ UPLOAD_ACCOUNTS_API_DEFAULT_PAGE_SIZE = 20
 UPLOAD_ACCOUNTS_MAX_PAGE_SIZE = 1000
 
 
+# 「有效授权」口径：上传表自身标记已授权，或正式账号表已有同邮箱且持有 refresh_token。
+# 有了这个口径，「加入自动授权」重置标记、或正式账号单独授权/刷新成功之后，
+# 两个模块展示的授权状态都会保持一致。
+UPLOAD_ACCOUNTS_EFFECTIVE_AUTHORIZED_SQL = (
+    "(COALESCE(outlook_upload_accounts.is_authorized, 0) = 1 OR EXISTS ("
+    "SELECT 1 FROM accounts upload_auth_account "
+    "WHERE upload_auth_account.email = outlook_upload_accounts.email "
+    "AND COALESCE(TRIM(upload_auth_account.refresh_token), '') <> ''))"
+)
+
+
+def sync_upload_accounts_authorized_state(db=None) -> int:
+    """把「正式账号已持有 refresh_token」的上传行校正为已授权（只升不降）。
+
+    历史上「加入自动授权」会把 is_authorized 重置为 0，导致已授权账号在
+    「Outlook邮箱授权」弹窗里显示未授权；这里按正式账号表把标记补齐。
+    """
+    database = db or get_db()
+    cursor = database.execute(
+        """
+        UPDATE outlook_upload_accounts
+        SET is_authorized = 1,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE COALESCE(is_authorized, 0) = 0
+          AND EXISTS (
+              SELECT 1 FROM accounts sync_auth_account
+              WHERE sync_auth_account.email = outlook_upload_accounts.email
+                AND COALESCE(TRIM(sync_auth_account.refresh_token), '') <> ''
+          )
+        """
+    )
+    changed = int(getattr(cursor, 'rowcount', 0) or 0)
+    if changed:
+        # 读路径里的自愈写入需要立即提交，否则请求结束回滚、状态又被打回去。
+        database.commit()
+    return changed
+
+
 def build_upload_accounts_filter(keyword: str = '', auth_status: str = 'all') -> tuple:
     """构建 outlook_upload_accounts 的 WHERE 子句与参数。
 
@@ -2214,9 +2280,9 @@ def build_upload_accounts_filter(keyword: str = '', auth_status: str = 'all') ->
         like = f'%{normalized_keyword}%'
         params.extend([like, like])
     if normalized_auth_status == 'authorized':
-        clauses.append('is_authorized = 1')
+        clauses.append(UPLOAD_ACCOUNTS_EFFECTIVE_AUTHORIZED_SQL)
     elif normalized_auth_status == 'unauthorized':
-        clauses.append('COALESCE(is_authorized, 0) = 0')
+        clauses.append(f'NOT {UPLOAD_ACCOUNTS_EFFECTIVE_AUTHORIZED_SQL}')
 
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ''
     return where_sql, params
@@ -2226,6 +2292,7 @@ def query_upload_account_ids(keyword: str = '', auth_status: str = 'all') -> Lis
     """按筛选条件返回全部匹配的上传账号 id（不分页），用于「全选所有邮箱」。"""
     where_sql, params = build_upload_accounts_filter(keyword, auth_status)
     db = get_db()
+    sync_upload_accounts_authorized_state(db)
     rows = db.execute(
         f'SELECT id FROM outlook_upload_accounts {where_sql} ORDER BY id DESC',
         tuple(params),
@@ -2260,6 +2327,8 @@ def query_upload_accounts_page(page: int = 1,
     where_sql, params = build_upload_accounts_filter(keyword, auth_status)
 
     db = get_db()
+    # 读之前先与正式账号表的授权状态对齐，避免历史上被「加入自动授权」清零的记录仍显示未授权。
+    sync_upload_accounts_authorized_state(db)
     total = db.execute(
         f'SELECT COUNT(*) AS cnt FROM outlook_upload_accounts {where_sql}',
         tuple(params),
@@ -2274,7 +2343,8 @@ def query_upload_accounts_page(page: int = 1,
     rows = db.execute(
         f'''
         SELECT id, email, password, is_authorized, status, remark, source,
-               group_id, proxy_url, tag_ids, created_at, updated_at
+               group_id, proxy_url, tag_ids, created_at, updated_at,
+               {UPLOAD_ACCOUNTS_EFFECTIVE_AUTHORIZED_SQL} AS effective_authorized
         FROM outlook_upload_accounts
         {where_sql}
         ORDER BY id DESC
@@ -4318,12 +4388,13 @@ def api_dashboard_stats():
         # 1) 上传账号：今日口径 = 项目时区自然日（created_at 存 UTC，见上方 helper）
         today_start, today_end = _dashboard_today_utc_range()
         upload_row = get_db().execute(
-            '''
+            f'''
             SELECT
                 COUNT(*) AS total,
-                SUM(CASE WHEN COALESCE(is_authorized, 0) = 1 THEN 1 ELSE 0 END) AS authorized,
+                SUM(CASE WHEN {UPLOAD_ACCOUNTS_EFFECTIVE_AUTHORIZED_SQL}
+                         THEN 1 ELSE 0 END) AS authorized,
                 SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) AS added_today,
-                SUM(CASE WHEN COALESCE(is_authorized, 0) = 1
+                SUM(CASE WHEN {UPLOAD_ACCOUNTS_EFFECTIVE_AUTHORIZED_SQL}
                           AND created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) AS authorized_today
             FROM outlook_upload_accounts
             ''',

@@ -384,6 +384,86 @@ class OutlookUploadDataLayerTests(unittest.TestCase):
         self.assertEqual(remaining, 0)
 
 
+    def test_upload_list_reports_authorized_when_formal_account_has_token(self):
+        """正式账号已有 refresh_token 时，上传表标记为 0 也要按「已授权」展示并自愈。"""
+        email = 'linked-authorized@outlook.com'
+        with self.app.app_context():
+            db = web_outlook_app.get_db()
+            db.execute('DELETE FROM accounts WHERE LOWER(email) = ?', (email,))
+            db.execute('DELETE FROM outlook_upload_accounts WHERE LOWER(email) = ?', (email,))
+            db.commit()
+            self.assertTrue(web_outlook_app.add_account(
+                email, 'formal-pwd', 'client-id', 'refresh-token-value',
+                group_id=1, account_type='outlook', provider='outlook',
+            ))
+            web_outlook_app.add_upload_account(email, 'upload-pwd')
+            db.execute(
+                'UPDATE outlook_upload_accounts SET is_authorized = 0 WHERE LOWER(email) = ?',
+                (email,),
+            )
+            db.commit()
+
+            authorized = web_outlook_app.query_upload_accounts_page(auth_status='authorized')
+            unauthorized = web_outlook_app.query_upload_accounts_page(auth_status='unauthorized')
+            healed = db.execute(
+                'SELECT COALESCE(is_authorized, 0) AS flag FROM outlook_upload_accounts '
+                'WHERE LOWER(email) = ?',
+                (email,),
+            ).fetchone()['flag']
+
+            db.execute('DELETE FROM outlook_upload_accounts WHERE LOWER(email) = ?', (email,))
+            db.execute('DELETE FROM accounts WHERE LOWER(email) = ?', (email,))
+            db.commit()
+
+        self.assertEqual([item['email'] for item in authorized['items']], [email])
+        self.assertTrue(authorized['items'][0]['is_authorized'])
+        self.assertNotIn(email, [item['email'] for item in unauthorized['items']])
+        # 读路径会顺手把标记补齐（只升不降）
+        self.assertEqual(int(healed or 0), 1)
+
+    def test_sync_upload_accounts_authorized_state_only_upgrades(self):
+        """同步只把「正式账号已持有 token」的记录升为已授权，不降级已有标记。"""
+        with_token = 'sync-with-token@outlook.com'
+        without_token = 'sync-without-token@outlook.com'
+        with self.app.app_context():
+            db = web_outlook_app.get_db()
+            for email in (with_token, without_token):
+                db.execute('DELETE FROM accounts WHERE LOWER(email) = ?', (email,))
+                db.execute('DELETE FROM outlook_upload_accounts WHERE LOWER(email) = ?', (email,))
+            db.commit()
+            self.assertTrue(web_outlook_app.add_account(
+                with_token, 'formal-pwd', 'client-id', 'refresh-token-value',
+                group_id=1, account_type='outlook', provider='outlook',
+            ))
+            upload_with_token = web_outlook_app.add_upload_account(with_token, 'pwd-1')
+            upload_without_token = web_outlook_app.add_upload_account(without_token, 'pwd-2')
+            db.execute(
+                'UPDATE outlook_upload_accounts SET is_authorized = 1 WHERE id = ?',
+                (upload_without_token['id'],),
+            )
+            db.commit()
+
+            changed = web_outlook_app.sync_upload_accounts_authorized_state(db)
+            flags = {
+                row['email']: int(row['flag'] or 0)
+                for row in db.execute(
+                    'SELECT email, COALESCE(is_authorized, 0) AS flag '
+                    'FROM outlook_upload_accounts WHERE id IN (?, ?)',
+                    (upload_with_token['id'], upload_without_token['id']),
+                ).fetchall()
+            }
+
+            for email in (with_token, without_token):
+                db.execute('DELETE FROM outlook_upload_accounts WHERE LOWER(email) = ?', (email,))
+                db.execute('DELETE FROM accounts WHERE LOWER(email) = ?', (email,))
+            db.commit()
+
+        self.assertEqual(changed, 1)
+        self.assertEqual(flags[with_token], 1)
+        # 正式账号不存在或没有 token 时不降级
+        self.assertEqual(flags[without_token], 1)
+
+
 class OutlookUploadRequeueTests(unittest.TestCase):
     """Tests for upsert_upload_account_for_auto_auth (tasks 1.1 – 1.3, 1.5)."""
 

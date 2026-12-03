@@ -82,7 +82,8 @@ class OutlookAutoAuthQueueTests(unittest.TestCase):
 
         self.assertEqual(row['email'], 'queue@outlook.com')
         self.assertEqual(web_outlook_app.decrypt_data(row['password']), 'secret-pwd')
-        self.assertEqual(row['is_authorized'], 0)
+        # 正式账号已持有 refresh_token：入队时保持「已授权」，避免已授权账号在弹窗里显示未授权。
+        self.assertEqual(row['is_authorized'], 1)
         self.assertEqual(row['status'], 'active')
         self.assertEqual(row['source'], 'auto_auth')
 
@@ -115,7 +116,8 @@ class OutlookAutoAuthQueueTests(unittest.TestCase):
                 ('requeue@outlook.com',),
             ).fetchone()
 
-        self.assertEqual(row['is_authorized'], 0)
+        # 正式账号持有 refresh_token 时，重新入队不再清掉「已授权」标记。
+        self.assertEqual(row['is_authorized'], 1)
         self.assertEqual(row['status'], 'active')
         self.assertEqual(web_outlook_app.decrypt_data(row['password']), 'formal-pwd')
 
@@ -371,7 +373,8 @@ class OutlookAutoAuthQueueTests(unittest.TestCase):
         for row in rows:
             self.assertTrue(row['password'].startswith('enc:'), '密码必须加密存储')
             self.assertEqual(row['source'], 'auto_auth')
-            self.assertEqual(row['is_authorized'], 0)
+            # _add_outlook_account 创建的账号都带 refresh_token → 保持「已授权」。
+            self.assertEqual(row['is_authorized'], 1)
             self.assertEqual(row['status'], 'active')
 
     def test_batch_auto_auth_copies_group_tags_and_proxy_for_many_accounts(self):
