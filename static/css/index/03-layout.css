@@ -352,13 +352,22 @@
             color: #3730a3;
         }
 
-        /* 编辑/删除按钮紧随邮箱数之后常显，不再悬浮才出现 */
+        /* 编辑/删除按钮紧随邮箱数之后，鼠标悬浮在分组行上时才显示 */
         .group-actions {
             display: flex;
             align-items: center;
             gap: 2px;
             flex: 0 0 auto;
             padding-left: 2px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.12s ease;
+        }
+
+        .group-item:hover .group-actions,
+        .group-item:focus-within .group-actions {
+            opacity: 1;
+            pointer-events: auto;
         }
 
         .group-action-btn {

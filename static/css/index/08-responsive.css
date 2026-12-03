@@ -156,6 +156,12 @@
                 background: inherit;
             }
 
+            /* 窄屏/触屏没有悬浮动作：分组操作按钮常显 */
+            .group-actions {
+                opacity: 1;
+                pointer-events: auto;
+            }
+
             .group-row-2 {
                 align-items: flex-start;
             }

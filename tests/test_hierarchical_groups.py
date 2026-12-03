@@ -323,7 +323,11 @@ class HierarchicalGroupTests(unittest.TestCase):
         self.assertIn('>✕</button>', groups_js)
         self.assertNotIn('✏️', groups_js)
         self.assertNotIn('🗑️', groups_js)
-        # 操作按钮紧随邮箱数常显（不再绝对定位 + 悬浮显示）
+        # 操作按钮紧随邮箱数之后：桌面悬浮分组行时显示（不再绝对定位），窄屏常显
         actions_block = layout_css.split('.group-actions {', 1)[1].split('}', 1)[0]
         self.assertNotIn('position: absolute', actions_block)
-        self.assertNotIn('opacity: 0', actions_block)
+        self.assertIn('opacity: 0', actions_block)
+        self.assertIn('.group-item:hover .group-actions', layout_css)
+        responsive_css = (ROOT_DIR / 'static' / 'css' / 'index' / '08-responsive.css').read_text(encoding='utf-8')
+        responsive_actions = responsive_css.split('.group-actions {', 1)[1].split('}', 1)[0]
+        self.assertIn('opacity: 1', responsive_actions)
