@@ -44,8 +44,7 @@ async function showForwardingManagement(tab = 'policies', updateLocation = true)
     if (typeof closeNavbarActionsMenu === 'function') closeNavbarActionsMenu();
     if (typeof closeMobilePanels === 'function') closeMobilePanels();
     if (typeof hideRefreshStrategyManagement === 'function') hideRefreshStrategyManagement(false);
-    document.getElementById('forwardingManagementView').hidden = false;
-    document.documentElement.classList.add('forwarding-workspace-open');
+    showModal('forwardingManagementView');
     if (updateLocation) setForwardingLocation(tab, window.location.pathname === '/forwarding');
     sourceForwardingState.tab = 'policies';
     await refreshForwardingManagement();
@@ -67,8 +66,9 @@ async function refreshForwardingManagement() {
 }
 
 function hideForwardingManagement(updateLocation = true) {
-    document.getElementById('forwardingManagementView').hidden = true;
-    document.documentElement.classList.remove('forwarding-workspace-open');
+    // 标记用户已主动关闭，避免深链补开逻辑把弹窗again打开
+    window.__forwardingDeepLinkClosed = true;
+    hideModal('forwardingManagementView');
     if (updateLocation) {
         const url = new URL(window.location.href);
         url.pathname = '/';
@@ -721,5 +721,13 @@ document.addEventListener('DOMContentLoaded', () => {
         else hideForwardingManagement(false);
     };
     window.addEventListener('popstate', restoreWorkspace);
-    if (window.location.pathname === '/forwarding') restoreWorkspace();
+    // 兼容旧书签 /forwarding：应用初始化（initCSRFToken 之后）会统一关闭模态框，
+    // 因此延迟到 load 之后再补开一次。
+    const openForwardingFromDeepLink = () => {
+        if (window.__forwardingDeepLinkClosed) return;
+        if (window.location.pathname !== '/forwarding') return;
+        showForwardingManagement(new URL(window.location.href).searchParams.get('forwarding_tab') || 'policies', false);
+    };
+    window.addEventListener('load', openForwardingFromDeepLink);
+    window.setTimeout(openForwardingFromDeepLink, 800);
 });

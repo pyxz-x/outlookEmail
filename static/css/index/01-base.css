@@ -31,9 +31,20 @@
             box-sizing: border-box;
         }
 
+        /* 表单控件默认使用系统 UI 字体（textarea 甚至是 monospace），统一继承页面字体避免中文发虚 */
+        input,
+        textarea,
+        select,
+        button {
+            font-family: inherit;
+        }
+
         body {
             min-height: 100%;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei',
+                'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            -webkit-font-smoothing: subpixel-antialiased;
+            text-rendering: optimizeLegibility;
             background-color: var(--skin-app-bg);
             color: var(--skin-text);
             line-height: 1.5;

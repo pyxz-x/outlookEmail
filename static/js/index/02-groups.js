@@ -357,7 +357,7 @@
                           onclick="handleGroupClick(event, ${group.id})">
                         <div class="group-row-1">
                             ${hasChildren && !isTempGroup ? `<button type="button" class="group-toggle ${collapsed ? 'collapsed' : ''}" onclick="toggleGroupCollapsed(event, ${group.id})" title="${collapsed ? '展开' : '折叠'}">▾</button>` : '<span class="group-toggle-spacer"></span>'}
-                            <div class="group-color" style="background-color: ${group.color || '#666'}"></div>
+                            ${isDefault ? '' : `<div class="group-color" style="background-color: ${group.color || '#666'}"></div>`}
                             <span class="group-name">${escapeHtml(groupName)}${isTempGroup ? ' ⚡' : ''}</span>
                             <span class="group-count">${count || 0}</span>
                             <div class="group-actions">

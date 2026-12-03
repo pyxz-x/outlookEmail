@@ -1388,10 +1388,10 @@ iframe.email-body-frame {
     opacity: 0.34 !important;
 }
 
-/* 临时邮箱分组名后的 ⚡ 标记：从彩色 emoji 变为中性符号色 */
+/* 中文小字号在 Windows 上用 subpixel 渲染更清晰，antialiased 会显得发虚 */
 .group-name,
 .empty-state-text {
-    -webkit-font-smoothing: antialiased;
+    -webkit-font-smoothing: subpixel-antialiased;
 }
 
 /* 状态点与提供商标记：保留语义，但压低饱和度，避免破坏单色调 */
@@ -1669,11 +1669,11 @@ iframe.email-body-frame {
     --ui-radius-sm: 10px;
     --ui-radius-md: 14px;
     --ui-radius-lg: 18px;
-    --ui-font-xs: 11.5px;
-    --ui-font-sm: 12.5px;
-    --ui-font-base: 13.5px;
-    --ui-font-md: 14.5px;
-    --ui-font-lg: 19px;
+    --ui-font-xs: 12px;
+    --ui-font-sm: 13px;
+    --ui-font-base: 14px;
+    --ui-font-md: 15px;
+    --ui-font-lg: 20px;
     --ui-line: var(--glass-line);
     --ui-line-soft: var(--glass-line-soft);
     --ui-hairline: rgba(120, 128, 145, 0.16);
@@ -3359,18 +3359,18 @@ textarea:focus,
 }
 
 .group-item {
-    font-size: 12.5px !important;
+    font-size: 13px !important;
     min-height: 30px !important;
     padding: 6px 8px !important;
 }
 
 .group-name {
-    font-size: 12.5px !important;
+    font-size: 13px !important;
     font-weight: 500 !important;
 }
 
 .group-count {
-    font-size: 10px !important;
+    font-size: 11px !important;
     min-height: 18px !important;
     padding: 1px 6px !important;
 }
@@ -3401,9 +3401,10 @@ textarea:focus,
     min-height: 30px !important;
     max-height: 30px !important;
     padding: 5px 9px !important;
-    font-size: 12px !important;
+    font-size: 13px !important;
     line-height: 20px !important;
     border-radius: 7px !important;
+    letter-spacing: 0.01em;
 }
 
 .sort-btn,

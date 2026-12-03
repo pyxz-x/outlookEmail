@@ -156,6 +156,7 @@
 
         .search-input {
             width: 100%;
+            font-family: inherit;
             padding: 10px 12px;
             border: 1px solid var(--skin-border-strong);
             border-radius: 10px;
@@ -176,7 +177,8 @@
         }
 
         .search-input::placeholder {
-            font-size: 12px;
+            font-size: 13px;
+            opacity: 0.72;
         }
 
         .search-input:focus {

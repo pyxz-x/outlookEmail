@@ -334,3 +334,19 @@
         flex-basis: 100%;
     }
 }
+
+/* 顶部操作栏里的「导入邮箱账号」加号按钮：去掉底色方块与投影，与其他图标按钮保持一致 */
+.top-action-bar .account-panel-header-actions .panel-action-btn-primary,
+.top-action-bar .account-panel-header-actions .panel-action-btn-accent {
+    background: transparent !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.top-action-bar .account-panel-header-actions .panel-action-btn-primary:hover,
+.top-action-bar .account-panel-header-actions .panel-action-btn-accent:hover {
+    background: rgba(17, 24, 39, 0.06) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}

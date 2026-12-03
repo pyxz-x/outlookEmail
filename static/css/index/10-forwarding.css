@@ -3,8 +3,9 @@
  * axes: existing skin/system sans/black primary · posture: Restrained · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V4 · weakest: E, isolated the workspace and settings saves before styling the table. */
 /* Hallmark · answered F25 · narrow screens retain all forwarding table columns in an explicitly labelled horizontal scroll region. */
-.forwarding-workspace-open .main-container { display: none; }
-.forwarding-management-view { width: 100%; max-width: var(--container); margin: var(--space-2xl) auto 0; padding: var(--space-lg); min-height: calc(100dvh - 64px); }
+/* 弹窗化：「邮件转发」不再是独立整页，而是与 Token 刷新一致的模态框 */
+.forwarding-management-modal-content { width: min(1120px, calc(100vw - 32px)); max-width: calc(100vw - 24px); max-height: min(92vh, 920px); display: flex; flex-direction: column; overflow: hidden; }
+.forwarding-management-view { width: 100%; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-lg); }
 .forwarding-page-head, .forwarding-section-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); }
 .forwarding-page-head { padding-bottom: var(--space-lg); }
 .forwarding-page-head h1 { font-size: var(--text-2xl); line-height: 1.3; text-wrap: balance; }
