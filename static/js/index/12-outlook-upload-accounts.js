@@ -5,14 +5,14 @@
         const UPLOAD_ACCOUNTS_PAGE_SIZE_DEFAULT = 20;
         const UPLOAD_ACCOUNTS_PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
         const UPLOAD_ACCOUNTS_PAGE_SIZE_STORAGE_KEY = 'outlook_upload_account_page_size';
-        // 「Outlook邮箱授权」弹窗只列出尚未授权过的账号（授权成功后会从该列表消失）
-        const UPLOAD_ACCOUNTS_LIST_AUTH_STATUS = 'unauthorized';
+        const UPLOAD_ACCOUNTS_AUTH_STATUS_OPTIONS = ['all', 'authorized', 'unauthorized'];
+        const UPLOAD_ACCOUNTS_AUTH_STATUS_DEFAULT = 'all';
 
         const uploadAccountsState = {
             page: 1,
             pageSize: UPLOAD_ACCOUNTS_PAGE_SIZE_DEFAULT,
             keyword: '',
-            authStatus: UPLOAD_ACCOUNTS_LIST_AUTH_STATUS,
+            authStatus: UPLOAD_ACCOUNTS_AUTH_STATUS_DEFAULT,
             total: 0,
             totalPages: 1,
             loading: false,
@@ -63,16 +63,16 @@
         }
 
         function normalizeUploadAccountsAuthStatus(value) {
-            // 「Outlook邮箱授权」弹窗固定只展示未授权账号，忽略外部传入的状态值
-            void value;
-            return UPLOAD_ACCOUNTS_LIST_AUTH_STATUS;
+            const normalized = String(value || '').trim().toLowerCase();
+            return UPLOAD_ACCOUNTS_AUTH_STATUS_OPTIONS.includes(normalized)
+                ? normalized
+                : UPLOAD_ACCOUNTS_AUTH_STATUS_DEFAULT;
         }
 
         function syncUploadAccountsAuthStatusFilter() {
-            uploadAccountsState.authStatus = UPLOAD_ACCOUNTS_LIST_AUTH_STATUS;
-            const hint = document.getElementById('uploadAccountsScopeHint');
-            if (hint) {
-                hint.textContent = '仅显示未授权账号';
+            const select = document.getElementById('uploadAccountsAuthStatusFilter');
+            if (select) {
+                select.value = uploadAccountsState.authStatus;
             }
         }
 
@@ -468,7 +468,7 @@
                     return `
                         <tr>
                             ${checkboxCell}
-                            <td class="upload-accounts-cell-mono upload-accounts-cell-right">${escapeHtml(itemEmail)}</td>
+                            <td class="upload-accounts-cell-mono upload-accounts-cell-right">${item.is_authorized ? '<span class="auth-status-dot" title="已授权" aria-label="已授权"></span>' : ''}${escapeHtml(itemEmail)}</td>
                             <td class="upload-accounts-cell-mono upload-accounts-cell-right">${formatUploadAccountPassword(item)}</td>
                             <td>${formatUploadAccountAuthorized(item.is_authorized)}</td>
                             <td>${formatUploadAccountTags(item.tags)}</td>
@@ -639,7 +639,7 @@
         function showOutlookUploadAccountsModal() {
             uploadAccountsState.page = 1;
             uploadAccountsState.keyword = '';
-            uploadAccountsState.authStatus = UPLOAD_ACCOUNTS_LIST_AUTH_STATUS;
+            uploadAccountsState.authStatus = UPLOAD_ACCOUNTS_AUTH_STATUS_DEFAULT;
             uploadAccountsState.selectedIds.clear();
             uploadAccountsState.batchAuthQueue = [];
             uploadAccountsState.batchAuthRunning = false;

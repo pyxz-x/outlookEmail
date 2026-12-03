@@ -1529,6 +1529,7 @@
                     <div class="account-body">
                         <div class="account-title-row">
                             <div class="account-email-wrap">
+                                ${acc.last_refresh_status === 'success' ? '<span class="auth-status-dot" title="已授权（刷新成功）" aria-label="已授权"></span>' : ''}
                                 <div class="account-email" ${renderAccountSortNameAttributes(acc)} title="${escapeHtml(acc.email)}" style="${acc.last_refresh_status === 'failed' ? 'color: #b42318;' : ''}">
                                     ${escapeHtml(acc.email)}
                                 </div>

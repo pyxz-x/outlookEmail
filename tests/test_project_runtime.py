@@ -2962,6 +2962,15 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         self.assertNotIn('id="settingsCloudflareSection"', settings_html)
         self.assertNotIn('id="settingsDuckMailSection"', settings_html)
 
+    def test_account_list_shows_green_dot_for_refresh_success_accounts(self):
+        groups_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '02-groups.js').read_text(encoding='utf-8')
+        panel_css = pathlib.Path(ROOT_DIR, 'static', 'css', 'index', '04-account-panel.css').read_text(encoding='utf-8')
+
+        # 刷新成功即视为授权成功：账号行在邮箱前显示绿色小圆点
+        self.assertIn("""${acc.last_refresh_status === 'success' ? '<span class="auth-status-dot" title="已授权（刷新成功）" aria-label="已授权"></span>' : ''}""", groups_js)
+        self.assertIn('.auth-status-dot {', panel_css)
+        self.assertIn('background-color: #16a34a;', panel_css)
+
     def test_settings_sidebar_orders_remaining_sections_and_hides_temp_mail(self):
         settings_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
 

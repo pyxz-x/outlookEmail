@@ -754,7 +754,12 @@
                             <input type="text" id="uploadAccountsSearch" class="form-input upload-accounts-search"
                                 placeholder="搜索邮箱 / 备注" autocomplete="off"
                                 onkeydown="if(event.key==='Enter'){event.preventDefault();searchUploadAccounts();}">
-                            <span class="upload-accounts-toolbar__scope" id="uploadAccountsScopeHint">仅显示未授权账号</span>
+                            <select id="uploadAccountsAuthStatusFilter" class="form-input upload-accounts-toolbar__select"
+                                aria-label="授权状态" onchange="handleUploadAccountsAuthStatusChange(this.value)">
+                                <option value="all">全部</option>
+                                <option value="unauthorized">未授权</option>
+                                <option value="authorized">已授权</option>
+                            </select>
                             <button class="btn btn-secondary" type="button" onclick="searchUploadAccounts()">搜索</button>
                             <button class="btn btn-secondary" type="button" onclick="reloadUploadAccounts()">刷新</button>
                         </div>
