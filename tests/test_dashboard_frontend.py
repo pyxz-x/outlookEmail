@@ -21,7 +21,13 @@ class TopActionBarLayoutTests(unittest.TestCase):
         self.assertIn('onclick="toggleDashboardPanel()"', layout)
         self.assertIn('id="topAutoRefreshBtn"', layout)
         self.assertIn('onclick="showRefreshStrategyManagement()"', layout)
+        self.assertIn('id="topShareManagementBtn"', layout)
+        self.assertIn('id="topForwardingManagementBtn"', layout)
+        self.assertIn('id="desktopProjectManagementBtn"', layout)
         self.assertIn('{% include "partials/index/dashboard.html" %}', layout)
+        # 导航栏的「更多功能」下拉已移除（入口已并入顶部操作栏）
+        self.assertNotIn('navbarMoreFunctionsDropdown', layout)
+        self.assertNotIn('更多功能', layout)
 
     def test_account_actions_moved_out_of_panel_header(self):
         layout = self._read('templates', 'partials', 'index', 'layout.html')
@@ -30,15 +36,13 @@ class TopActionBarLayoutTests(unittest.TestCase):
         header_block = layout[header_start:header_start + layout[header_start:].index('\n            <div class="account-toolbar">')]
         self.assertNotIn('account-panel-header-actions', header_block)
 
-        # 三个按钮仍在模板中，只是搬到了顶部操作栏里
+        # 四个按钮仍在模板中，只是搬到了顶部操作栏里
         bar_start = layout.index('id="topActionBar"')
         bar_block = layout[bar_start:]
         self.assertIn('account-panel-header-actions', bar_block)
         for marker in ('id="refreshAccountListBtn"', 'showGetRefreshTokenModal()',
-                       'showAddAccountModal()'):
+                       'showAddAccountModal()', 'id="accountMoreBtn"'):
             self.assertIn(marker, bar_block)
-        # 「更多」按钮已移除
-        self.assertNotIn('id="accountMoreBtn"', bar_block)
 
     def test_dynamic_header_still_targets_actions_container(self):
         groups_js = self._read('static', 'js', 'index', '02-groups.js')

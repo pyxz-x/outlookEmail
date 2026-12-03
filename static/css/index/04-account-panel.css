@@ -67,6 +67,37 @@
             box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
         }
 
+        /* 更多操作下拉（头部 ⋯ 按钮，仅点击展开） */
+        .account-more-dropdown:hover .navbar-dropdown-menu {
+            display: none;
+        }
+
+        /* 点击时指针必然悬停在按钮上，is-open 必须覆盖上面的 hover 抑制，
+           否则菜单要等鼠标移开按钮后才出现 */
+        .account-more-dropdown.is-open .navbar-dropdown-menu,
+        .account-more-dropdown.is-open:hover .navbar-dropdown-menu {
+            display: flex;
+        }
+
+        .account-more-dropdown .navbar-dropdown-menu {
+            min-width: 176px;
+        }
+
+        .account-more-btn {
+            position: relative;
+        }
+
+        .account-more-btn.has-active::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: #2563eb;
+        }
+
         .account-menu-item {
             display: flex;
             align-items: center;

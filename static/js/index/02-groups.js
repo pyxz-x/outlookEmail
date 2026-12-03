@@ -853,6 +853,87 @@
             `;
         }
 
+        function closeAccountMoreMenu() {
+            document.querySelectorAll('.account-more-dropdown').forEach(dropdown => {
+                dropdown.classList.remove('is-open');
+            });
+        }
+
+        function renderAccountSelectionMenuItem() {
+            const active = accountSelectionMode === true;
+            const label = active ? '退出批量选择' : '批量选择';
+            return `
+                <button class="dropdown-item account-menu-item account-menu-item--selection${active ? ' active' : ''}" role="menuitem"
+                        onclick="toggleAccountSelectionMode(); closeAccountMoreMenu()"
+                        title="${label}" aria-pressed="${active ? 'true' : 'false'}">
+                    <span class="account-menu-item-icon">
+                        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="2" width="12" height="12" rx="2"></rect>
+                            <path d="M5 8l2 2 4-4"></path>
+                        </svg>
+                    </span>
+                    <span class="account-menu-item-label">${label}</span>
+                    <span class="account-menu-item-check">
+                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 8.5l3.5 3.5L13 5"></path>
+                        </svg>
+                    </span>
+                </button>
+            `;
+        }
+
+        function renderAccountMinimalMenuItem() {
+            const isMinimal = localStorage.getItem('outlook_account_list_minimal') === 'true';
+            const label = isMinimal ? '切换详细展示' : '切换极简展示';
+            return `
+                <button class="dropdown-item account-menu-item account-menu-item--minimal${isMinimal ? ' active' : ''}" role="menuitem"
+                        onclick="toggleAccountMinimalMode(); closeAccountMoreMenu()"
+                        title="${label}" aria-pressed="${isMinimal ? 'true' : 'false'}">
+                    <span class="account-menu-item-icon">
+                        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="2.5" width="12" height="2.5" rx="0.5"></rect>
+                            <rect x="2" y="6.75" width="12" height="2.5" rx="0.5"></rect>
+                            <rect x="2" y="11" width="12" height="2.5" rx="0.5"></rect>
+                        </svg>
+                    </span>
+                    <span class="account-menu-item-label">${label}</span>
+                    <span class="account-menu-item-check">
+                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 8.5l3.5 3.5L13 5"></path>
+                        </svg>
+                    </span>
+                </button>
+            `;
+        }
+
+        // 更多操作下拉（批量选择/管理标签/切换极简展示）
+        function renderAccountMoreDropdown() {
+            return `
+                <div class="navbar-dropdown account-more-dropdown">
+                    <button class="panel-action-btn account-more-btn dropdown-toggle" id="accountMoreBtn" title="更多操作" aria-haspopup="menu">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <circle cx="3" cy="8" r="1.6"></circle>
+                            <circle cx="8" cy="8" r="1.6"></circle>
+                            <circle cx="13" cy="8" r="1.6"></circle>
+                        </svg>
+                    </button>
+                    <div class="navbar-dropdown-menu" role="menu">
+                        ${renderAccountSelectionMenuItem()}
+                        <button class="dropdown-item account-menu-item account-menu-item--tags" role="menuitem"
+                                onclick="showTagManagementModal(); closeAccountMoreMenu()" title="管理标签">
+                            <span class="account-menu-item-icon">
+                                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M7 1.5h6v6L6.5 14 2 9.5 7 1.5z"></path>
+                                    <circle cx="9.5" cy="5" r="1.2" fill="currentColor"></circle>
+                                </svg>
+                            </span>
+                            <span class="account-menu-item-label">管理标签</span>
+                        </button>
+                        ${renderAccountMinimalMenuItem()}
+                    </div>
+                </div>
+            `;
+        }
 
         function updateAccountPanelActions() {
             const actions = document.querySelector('.account-panel-header-actions');
@@ -872,6 +953,7 @@
                                 d="M8 2a.75.75 0 01.75.75v4.5h4.5a.75.75 0 010 1.5h-4.5v4.5a.75.75 0 01-1.5 0v-4.5h-4.5a.75.75 0 010-1.5h4.5v-4.5A.75.75 0 018 2z" />
                         </svg>
                     </button>
+                    ${renderAccountMoreDropdown()}
                 `;
                 const manualHelp = document.getElementById('accountManualSortHelp');
                 if (manualHelp) manualHelp.hidden = true;
@@ -906,6 +988,7 @@
                                 d="M8 2a.75.75 0 01.75.75v4.5h4.5a.75.75 0 010 1.5h-4.5v4.5a.75.75 0 01-1.5 0v-4.5h-4.5a.75.75 0 010-1.5h4.5v-4.5A.75.75 0 018 2z" />
                         </svg>
                     </button>
+                    ${renderAccountMoreDropdown()}
                 `;
                 // 隐藏渠道筛选、显示排序、恢复标签筛选
                 const providerFilterEl = document.getElementById('tempEmailProviderFilter');
