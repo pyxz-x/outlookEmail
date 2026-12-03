@@ -80,19 +80,19 @@ class DashboardStatsTests(unittest.TestCase):
 
     def _insert_account(self, email_addr, status='active', refresh_token='',
                         group_id=1, client_id='', account_type='outlook',
-                        expires_at=None):
+                        expires_at=None, refresh_status='never'):
         with self.app.app_context():
             db = web_outlook_app.get_db()
             cursor = db.execute(
                 '''
                 INSERT INTO accounts (
                     email, password, client_id, refresh_token, group_id, status,
-                    account_type, refresh_token_expires_at
+                    account_type, refresh_token_expires_at, last_refresh_status
                 )
-                VALUES (?, '', ?, ?, ?, ?, ?, ?)
+                VALUES (?, '', ?, ?, ?, ?, ?, ?, ?)
                 ''',
                 (email_addr, client_id, refresh_token, group_id, status,
-                 account_type, expires_at or ''),
+                 account_type, expires_at or '', refresh_status),
             )
             db.commit()
             return int(cursor.lastrowid)
@@ -128,9 +128,12 @@ class DashboardStatsTests(unittest.TestCase):
         self.assertIsInstance(stats['generated_at'], str)
 
     def test_upload_accounts_counts_and_today_metrics(self):
-        self._insert_upload('a@outlook.com', is_authorized=1)
-        self._insert_upload('b@outlook.com', is_authorized=1)
-        self._insert_upload('c@outlook.com', is_authorized=0, created_at='2000-01-01 00:00:00')
+        # 已授权口径绑定刷新成功：a/b 有刷新成功的正式账号，c 虽然标记为 1 但没有成功记录
+        self._insert_account('a@outlook.com', refresh_token='rt-a', refresh_status='success')
+        self._insert_account('b@outlook.com', refresh_token='rt-b', refresh_status='success')
+        self._insert_upload('a@outlook.com', is_authorized=0)
+        self._insert_upload('b@outlook.com', is_authorized=0)
+        self._insert_upload('c@outlook.com', is_authorized=1, created_at='2000-01-01 00:00:00')
         self._insert_upload('d@outlook.com', is_authorized=0, created_at='2000-01-01 00:00:00')
 
         upload = self._stats()['stats']['upload']
@@ -144,10 +147,13 @@ class DashboardStatsTests(unittest.TestCase):
         self.assertEqual(upload['authorized_today'], 2)
 
     def test_accounts_counts_tokens_and_percent(self):
-        self._insert_account('active-token@outlook.com', status='active', refresh_token='rt-1')
-        self._insert_account('active-token2@outlook.com', status='active', refresh_token='rt-2')
+        self._insert_account('active-token@outlook.com', status='active', refresh_token='rt-1',
+                             refresh_status='success')
+        self._insert_account('active-token2@outlook.com', status='active', refresh_token='rt-2',
+                             refresh_status='success')
         self._insert_account('active-empty@outlook.com', status='active', refresh_token='   ')
-        self._insert_account('inactive@outlook.com', status='inactive', refresh_token='rt-3')
+        self._insert_account('inactive@outlook.com', status='inactive', refresh_token='rt-3',
+                             refresh_status='failed')
 
         stats = self._stats()['stats']
         accounts = stats['accounts']
@@ -157,7 +163,10 @@ class DashboardStatsTests(unittest.TestCase):
         self.assertEqual(accounts['inactive'], 1)
         self.assertEqual(accounts['with_token'], 3)
         self.assertEqual(accounts['without_token'], 1)
-        self.assertEqual(accounts['authorized_percent'], 75.0)
+        # 只有最近一次刷新成功的两个账号算已授权（刷新失败的不算）
+        self.assertEqual(accounts['authorized'], 2)
+        self.assertEqual(accounts['unauthorized'], 2)
+        self.assertEqual(accounts['authorized_percent'], 50.0)
         self.assertEqual(stats['top_groups'], [
             {'id': 1, 'name': '默认分组', 'account_count': 4},
         ])

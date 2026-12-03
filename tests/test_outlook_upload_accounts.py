@@ -17,6 +17,23 @@ web_outlook_app = importlib.import_module('web_outlook_app')
 ROOT_DIR = pathlib.Path(__file__).resolve().parents[1]
 
 
+def grant_refresh_success(email):
+    """新口径：只有正式账号最近一次刷新成功，上传行才算「已授权」。
+
+    调用前需处于 app_context 中。
+    """
+    assert web_outlook_app.add_account(
+        email, 'formal-pwd', 'client-id', 'refresh-token-value',
+        group_id=1, account_type='outlook', provider='outlook',
+    )
+    db = web_outlook_app.get_db()
+    db.execute(
+        "UPDATE accounts SET last_refresh_status = 'success' WHERE LOWER(email) = ?",
+        (email.lower(),),
+    )
+    db.commit()
+
+
 def clear_upload_management_fixtures(db):
     group_names = ('上传目标分组', '路由目标分组')
     tag_names = ('上传标签A', '上传标签B', '路由标签')
@@ -197,12 +214,9 @@ class OutlookUploadDataLayerTests(unittest.TestCase):
         with self.app.app_context():
             db = web_outlook_app.get_db()
             web_outlook_app.add_upload_account('pending@outlook.com', 'p1')
-            authorized = web_outlook_app.add_upload_account('authorized@outlook.com', 'p2')
-            db.execute(
-                'UPDATE outlook_upload_accounts SET is_authorized = 1 WHERE id = ?',
-                (authorized['id'],),
-            )
-            db.commit()
+            web_outlook_app.add_upload_account('authorized@outlook.com', 'p2')
+            # 已授权口径绑定刷新成功：正式账号刷新成功的上传行才算已授权
+            grant_refresh_success('authorized@outlook.com')
 
             default_result = web_outlook_app.query_upload_accounts_page()
             all_result = web_outlook_app.query_upload_accounts_page(auth_status='all')
@@ -250,17 +264,15 @@ class OutlookUploadDataLayerTests(unittest.TestCase):
             pending = web_outlook_app.add_upload_account(
                 'shared-pending@outlook.com', 'p1', 'ordinary'
             )
-            authorized_email = web_outlook_app.add_upload_account(
+            web_outlook_app.add_upload_account(
                 'shared-authorized@outlook.com', 'p2', 'ordinary'
             )
-            authorized_remark = web_outlook_app.add_upload_account(
+            web_outlook_app.add_upload_account(
                 'other@outlook.com', 'p3', 'shared remark'
             )
-            db.execute(
-                'UPDATE outlook_upload_accounts SET is_authorized = 1 WHERE id IN (?, ?)',
-                (authorized_email['id'], authorized_remark['id']),
-            )
-            db.commit()
+            # 两个邮箱都对应「刷新成功」的正式账号
+            grant_refresh_success('shared-authorized@outlook.com')
+            grant_refresh_success('other@outlook.com')
 
             result = web_outlook_app.query_upload_accounts_page(
                 page=1,
@@ -396,6 +408,11 @@ class OutlookUploadDataLayerTests(unittest.TestCase):
                 email, 'formal-pwd', 'client-id', 'refresh-token-value',
                 group_id=1, account_type='outlook', provider='outlook',
             ))
+            # 已授权口径绑定刷新成功：正式账号必须最近一次刷新成功
+            db.execute(
+                "UPDATE accounts SET last_refresh_status = 'success' WHERE LOWER(email) = ?",
+                (email,),
+            )
             web_outlook_app.add_upload_account(email, 'upload-pwd')
             db.execute(
                 'UPDATE outlook_upload_accounts SET is_authorized = 0 WHERE LOWER(email) = ?',
@@ -421,8 +438,8 @@ class OutlookUploadDataLayerTests(unittest.TestCase):
         # 读路径会顺手把标记补齐（只升不降）
         self.assertEqual(int(healed or 0), 1)
 
-    def test_sync_upload_accounts_authorized_state_only_upgrades(self):
-        """同步只把「正式账号已持有 token」的记录升为已授权，不降级已有标记。"""
+    def test_sync_upload_accounts_authorized_state_promotes_and_demotes(self):
+        """按「刷新成功才算已授权」同步：成功账号升为已授权，失败/未刷新账号降为未授权。"""
         with_token = 'sync-with-token@outlook.com'
         without_token = 'sync-without-token@outlook.com'
         with self.app.app_context():
@@ -435,6 +452,10 @@ class OutlookUploadDataLayerTests(unittest.TestCase):
                 with_token, 'formal-pwd', 'client-id', 'refresh-token-value',
                 group_id=1, account_type='outlook', provider='outlook',
             ))
+            db.execute(
+                "UPDATE accounts SET last_refresh_status = 'success' WHERE LOWER(email) = ?",
+                (with_token,),
+            )
             upload_with_token = web_outlook_app.add_upload_account(with_token, 'pwd-1')
             upload_without_token = web_outlook_app.add_upload_account(without_token, 'pwd-2')
             db.execute(
@@ -458,10 +479,10 @@ class OutlookUploadDataLayerTests(unittest.TestCase):
                 db.execute('DELETE FROM accounts WHERE LOWER(email) = ?', (email,))
             db.commit()
 
-        self.assertEqual(changed, 1)
+        self.assertEqual(changed, 2)
         self.assertEqual(flags[with_token], 1)
-        # 正式账号不存在或没有 token 时不降级
-        self.assertEqual(flags[without_token], 1)
+        # 正式账号不存在（或刷新未成功）时降级为未授权
+        self.assertEqual(flags[without_token], 0)
 
 
 class OutlookUploadRequeueTests(unittest.TestCase):
@@ -698,14 +719,10 @@ class OutlookUploadRouteTests(unittest.TestCase):
         with self.app.app_context():
             db = web_outlook_app.get_db()
             web_outlook_app.add_upload_account('pending-route@outlook.com', 'p1')
-            authorized = web_outlook_app.add_upload_account(
+            web_outlook_app.add_upload_account(
                 'authorized-route@outlook.com', 'p2'
             )
-            db.execute(
-                'UPDATE outlook_upload_accounts SET is_authorized = 1 WHERE id = ?',
-                (authorized['id'],),
-            )
-            db.commit()
+            grant_refresh_success('authorized-route@outlook.com')
         self._login()
 
         response = self.client.get(
@@ -749,11 +766,7 @@ class OutlookUploadRouteTests(unittest.TestCase):
             authorized = web_outlook_app.add_upload_account(
                 'idsonly-authorized@outlook.com', 'p2'
             )
-            db.execute(
-                'UPDATE outlook_upload_accounts SET is_authorized = 1 WHERE id = ?',
-                (authorized['id'],),
-            )
-            db.commit()
+            grant_refresh_success('idsonly-authorized@outlook.com')
         self._login()
 
         response = self.client.get(

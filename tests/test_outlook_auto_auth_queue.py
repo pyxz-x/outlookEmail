@@ -50,6 +50,13 @@ class OutlookAutoAuthQueueTests(unittest.TestCase):
                 provider='outlook',
             )
             self.assertTrue(added)
+            # 已授权口径绑定刷新成功：测试账号标记为刷新成功，入队后仍保持已授权
+            db = web_outlook_app.get_db()
+            db.execute(
+                "UPDATE accounts SET last_refresh_status = 'success' WHERE email = ?",
+                (email,),
+            )
+            db.commit()
             return web_outlook_app.get_account_by_email(email)['id']
 
     def _post_queue(self, account_id):

@@ -87,9 +87,10 @@ class DashboardModuleTests(unittest.TestCase):
 
     def test_dashboard_kpi_fields_match_api(self):
         script = self._read('static', 'js', 'index', '17-dashboard.js')
-        for field in ('authorized_percent', 'without_token', 'added_today',
-                      'authorized_today', 'expiring_soon', 'top_groups',
-                      'expires_within_days', 'mode_label', 'generated_at'):
+        for field in ('authorized_percent', 'authorized', 'unauthorized',
+                      'added_today', 'authorized_today', 'expiring_soon',
+                      'top_groups', 'expires_within_days', 'mode_label',
+                      'generated_at'):
             self.assertIn(field, script)
 
     def test_dashboard_javascript_has_no_duplicate_globals(self):

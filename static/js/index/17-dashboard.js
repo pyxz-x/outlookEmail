@@ -65,14 +65,14 @@
             dashboardKpiCard({
                 label: '已授权占比',
                 value: dashboardPercent(accounts.authorized_percent),
-                sub: `已授权 ${dashboardNumber(accounts.with_token)} / 未授权 ${dashboardNumber(accounts.without_token)}`,
+                sub: `已授权 ${dashboardNumber(accounts.authorized)} / 未授权 ${dashboardNumber(accounts.unauthorized)}`,
                 percent: accounts.authorized_percent,
                 showBar: true,
             }),
             dashboardKpiCard({
                 label: '待授权账号',
-                value: dashboardNumber(accounts.without_token),
-                sub: `停用 ${dashboardNumber(accounts.inactive)} 个`,
+                value: dashboardNumber(accounts.unauthorized),
+                sub: `刷新失败或未刷新 · 停用 ${dashboardNumber(accounts.inactive)} 个`,
             }),
             dashboardKpiCard({
                 label: '上传邮箱进度',

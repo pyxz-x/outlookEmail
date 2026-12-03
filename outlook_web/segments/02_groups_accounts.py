@@ -1843,9 +1843,10 @@ def upsert_upload_account_for_auto_auth(email: str, password: str,
 
     db = get_db()
     encrypted_password = encrypt_data(raw_password)
-    # 正式账号表里已有同邮箱且持有 refresh_token 时保持「已授权」，与上传表的读口径一致。
+    # 与上传表读口径一致：正式账号持有 refresh_token 且最近一次刷新成功才算「已授权」。
     token_row = db.execute(
-        "SELECT 1 FROM accounts WHERE email = ? AND COALESCE(TRIM(refresh_token), '') <> '' LIMIT 1",
+        "SELECT 1 FROM accounts WHERE email = ? AND COALESCE(TRIM(refresh_token), '') <> ''"
+        " AND COALESCE(last_refresh_status, '') = 'success' LIMIT 1",
         (normalized_email,),
     ).fetchone()
     keep_authorized = 1 if token_row else 0
@@ -1982,14 +1983,15 @@ def upsert_upload_accounts_for_auto_auth(entries: List[Dict[str, Any]],
         for row in rows:
             existing_emails.add(normalize_upload_email(dict(row).get('email')))
 
-    # 正式账号表里已有同邮箱且持有 refresh_token 的，入队/重新入队时保持「已授权」，
-    # 否则会把已经授权成功的账号重新标成未授权（本次 bug 的根因）。
+    # 已授权口径与列表一致：正式账号持有 refresh_token 且最近一次刷新成功的才算已授权；
+    # 刷新失败或从未刷新的账号在入队/重新入队时保持未授权，等待刷新成功后自动转正。
     authorized_emails = set()
     for chunk_emails in chunk_account_ids(emails, 500):
         placeholders = ','.join('?' * len(chunk_emails))
         rows = database.execute(
             f"SELECT email FROM accounts WHERE email IN ({placeholders})"
-            " AND COALESCE(TRIM(refresh_token), '') <> ''",
+            " AND COALESCE(TRIM(refresh_token), '') <> ''"
+            " AND COALESCE(last_refresh_status, '') = 'success'",
             chunk_emails,
         ).fetchall()
         for row in rows:
@@ -2228,35 +2230,54 @@ UPLOAD_ACCOUNTS_MAX_PAGE_SIZE = 1000
 # 「有效授权」口径：上传表自身标记已授权，或正式账号表已有同邮箱且持有 refresh_token。
 # 有了这个口径，「加入自动授权」重置标记、或正式账号单独授权/刷新成功之后，
 # 两个模块展示的授权状态都会保持一致。
+# 「已授权」只与刷新结果绑定：正式账号持有 refresh_token 且最近一次刷新成功才算已授权，
+# 刷新失败、从未刷新（或没有对应正式账号）的上传行都按未授权处理。
+# 上传账号列表、授权状态筛选与仪表盘共用这一套口径。
 UPLOAD_ACCOUNTS_EFFECTIVE_AUTHORIZED_SQL = (
-    "(COALESCE(outlook_upload_accounts.is_authorized, 0) = 1 OR EXISTS ("
+    "(EXISTS ("
     "SELECT 1 FROM accounts upload_auth_account "
     "WHERE upload_auth_account.email = outlook_upload_accounts.email "
-    "AND COALESCE(TRIM(upload_auth_account.refresh_token), '') <> ''))"
+    "AND COALESCE(TRIM(upload_auth_account.refresh_token), '') <> '' "
+    "AND COALESCE(upload_auth_account.last_refresh_status, '') = 'success'))"
 )
 
 
 def sync_upload_accounts_authorized_state(db=None) -> int:
-    """把「正式账号已持有 refresh_token」的上传行校正为已授权（只升不降）。
+    """按「刷新成功才算已授权」校正上传表的 is_authorized 标记（可升可降）。
 
-    历史上「加入自动授权」会把 is_authorized 重置为 0，导致已授权账号在
-    「Outlook邮箱授权」弹窗里显示未授权；这里按正式账号表把标记补齐。
+    已授权 = 正式账号持有 refresh_token 且最近一次刷新成功；
+    刷新失败、从未刷新或没有对应正式账号的上传行都会被标成未授权，
+    避免刷新失败的账号在「Outlook邮箱授权」弹窗里继续显示已授权。
     """
     database = db or get_db()
-    cursor = database.execute(
-        """
+    success_exists = (
+        "EXISTS ("
+        "SELECT 1 FROM accounts sync_auth_account "
+        "WHERE sync_auth_account.email = outlook_upload_accounts.email "
+        "AND COALESCE(TRIM(sync_auth_account.refresh_token), '') <> '' "
+        "AND COALESCE(sync_auth_account.last_refresh_status, '') = 'success'"
+        ")"
+    )
+    promote = database.execute(
+        f"""
         UPDATE outlook_upload_accounts
         SET is_authorized = 1,
             updated_at = CURRENT_TIMESTAMP
         WHERE COALESCE(is_authorized, 0) = 0
-          AND EXISTS (
-              SELECT 1 FROM accounts sync_auth_account
-              WHERE sync_auth_account.email = outlook_upload_accounts.email
-                AND COALESCE(TRIM(sync_auth_account.refresh_token), '') <> ''
-          )
+          AND {success_exists}
         """
     )
-    changed = int(getattr(cursor, 'rowcount', 0) or 0)
+    changed = int(getattr(promote, 'rowcount', 0) or 0)
+    demote = database.execute(
+        f"""
+        UPDATE outlook_upload_accounts
+        SET is_authorized = 0,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE COALESCE(is_authorized, 0) <> 0
+          AND NOT {success_exists}
+        """
+    )
+    changed += int(getattr(demote, 'rowcount', 0) or 0)
     if changed:
         # 读路径里的自愈写入需要立即提交，否则请求结束回滚、状态又被打回去。
         database.commit()
@@ -4412,6 +4433,9 @@ def api_dashboard_stats():
                 SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,
                 SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) AS inactive,
                 SUM(CASE WHEN COALESCE(TRIM(refresh_token), '') <> '' THEN 1 ELSE 0 END) AS with_token,
+                SUM(CASE WHEN COALESCE(TRIM(refresh_token), '') <> ''
+                          AND COALESCE(last_refresh_status, '') = 'success'
+                         THEN 1 ELSE 0 END) AS authorized,
                 (SELECT COUNT(*) FROM groups) AS group_count
             FROM accounts
             '''
@@ -4419,6 +4443,8 @@ def api_dashboard_stats():
 
         accounts_total = int(accounts_row['total'] or 0)
         accounts_with_token = int(accounts_row['with_token'] or 0)
+        # 「已授权」只统计最近一次刷新成功的账号（与上传账号列表同一口径）。
+        accounts_authorized = int(accounts_row['authorized'] or 0)
 
         # 3) 账号数最多的前 8 个分组：只统计挂在分组下的正式账号，空分组不入榜
         top_group_rows = get_db().execute(
@@ -4491,7 +4517,9 @@ def api_dashboard_stats():
                     'inactive': int(accounts_row['inactive'] or 0),
                     'with_token': accounts_with_token,
                     'without_token': accounts_total - accounts_with_token,
-                    'authorized_percent': _dashboard_authorized_percent(accounts_with_token, accounts_total),
+                    'authorized': accounts_authorized,
+                    'unauthorized': accounts_total - accounts_authorized,
+                    'authorized_percent': _dashboard_authorized_percent(accounts_authorized, accounts_total),
                     'groups': int(accounts_row['group_count'] or 0),
                 },
                 'top_groups': [
