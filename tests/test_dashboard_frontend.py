@@ -91,6 +91,31 @@ class DashboardModuleTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r'\bfunction toggleDashboardPanel\b', script)), 1)
         self.assertEqual(len(re.findall(r'\bfunction loadDashboardStats\b', script)), 1)
 
+    def test_top_action_bar_lives_inside_navbar(self):
+        """顶部操作栏必须内嵌在导航栏里（与「Outlook 邮箱」同一行），
+        否则会被 position: fixed 的 .navbar 遮住。"""
+        layout = self._read('templates', 'partials', 'index', 'layout.html')
+
+        nav_actions_start = layout.index('<div class="navbar-actions">')
+        nav_end = layout.index('</nav>')
+        self.assertIn('id="topActionBar"', layout[nav_actions_start:nav_end])
+        # 不能再残留一条放在 </nav> 之后的独立操作栏
+        self.assertNotIn('</nav>\n\n    <div class="top-action-bar"', layout)
+
+    def test_dashboard_panel_is_pinned_below_navbar(self):
+        """仪表盘面板改为导航栏下方的浮层，位置由 JS 跟随导航栏底边计算。"""
+        css = self._read('static', 'css', 'index', '09-dashboard.css')
+        panel_start = css.index('.dashboard-panel {')
+        panel_css = css[panel_start:panel_start + css[panel_start:].index('}')]
+        self.assertIn('position: fixed;', panel_css)
+        self.assertIn('top: var(--dashboard-panel-top, 56px);', panel_css)
+        self.assertIn('z-index: 90;', panel_css)
+
+        script = self._read('static', 'js', 'index', '17-dashboard.js')
+        self.assertIn('function positionDashboardPanel', script)
+        self.assertIn('panel.style.top = `${top}px`;', script)
+        self.assertIn('window.positionDashboardPanel = positionDashboardPanel;', script)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -202,6 +202,28 @@
         }
     }
 
+    /**
+     * 仪表盘面板是导航栏下方的浮层：位置跟随固定定位的 .navbar，
+     * 避免被导航栏遮住（反馈：outlook 邮箱那一行挡住了仪表盘那一行）。
+     */
+    function positionDashboardPanel() {
+        const panel = document.getElementById('dashboardPanel');
+        if (!panel) {
+            return;
+        }
+
+        const navbar = document.querySelector('.navbar');
+        const rect = navbar ? navbar.getBoundingClientRect() : null;
+        const top = rect && rect.height > 0 ? Math.round(rect.bottom) : 56;
+        const left = rect ? Math.round(rect.left) : 0;
+        const right = rect ? Math.round(Math.max(0, window.innerWidth - rect.right)) : 0;
+
+        panel.style.top = `${top}px`;
+        panel.style.left = `${left}px`;
+        panel.style.right = `${right}px`;
+        panel.style.maxHeight = `${Math.max(160, window.innerHeight - top - 8)}px`;
+    }
+
     function toggleDashboardPanel(force) {
         const panel = document.getElementById('dashboardPanel');
         if (!panel) {
@@ -218,10 +240,18 @@
         }
 
         if (nextVisible) {
+            positionDashboardPanel();
             loadDashboardStats();
         }
     }
 
+    window.addEventListener('resize', () => {
+        if (dashboardState.visible) {
+            positionDashboardPanel();
+        }
+    });
+
     window.toggleDashboardPanel = toggleDashboardPanel;
     window.loadDashboardStats = loadDashboardStats;
+    window.positionDashboardPanel = positionDashboardPanel;
 })();

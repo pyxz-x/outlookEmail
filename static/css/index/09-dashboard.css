@@ -1,35 +1,55 @@
 /* 顶部操作栏 + 仪表盘模块
-   顶部操作栏：账号面板的四个操作按钮（刷新/授权并保存/导入/⋯）移动到这里，
-   并把仪表盘、自动刷新、Token 刷新等模块入口做成按钮统一展示。 */
+   顶部操作栏内嵌在导航栏（.navbar-actions）中，与「Outlook 邮箱」同一行：
+   账号面板的四个操作按钮（刷新/授权并保存/导入/⋯）移动到这里，
+   并把仪表盘、自动刷新、Token 刷新等模块入口做成按钮统一展示。
+   仪表盘面板是导航栏下方的浮层，避免被 position: fixed 的 .navbar 遮住。 */
 
 .top-action-bar {
     display: flex;
     align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding: 8px 16px;
-    border-bottom: 1px solid var(--skin-border);
-    background: var(--skin-surface);
+    gap: 8px;
+    flex-wrap: nowrap;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
 }
 
 .top-action-bar__modules {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+
+/* 导航栏内的账号操作按钮（原账号面板头部）压缩为小尺寸图标按钮 */
+.top-action-bar .account-panel-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+}
+
+.top-action-bar .account-panel-header-actions .panel-action-btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0;
+    border-radius: 8px;
 }
 
 .top-action-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    min-height: 34px;
-    padding: 0 12px;
-    border-radius: 10px;
+    gap: 5px;
+    min-height: 30px;
+    padding: 0 9px;
+    border-radius: 8px;
     border: 1px solid var(--skin-border-strong);
     background: var(--skin-surface);
     color: var(--skin-text);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
     line-height: 1;
     cursor: pointer;
@@ -56,11 +76,21 @@
     flex-shrink: 0;
 }
 
-/* 仪表盘模块 */
+/* 仪表盘模块：导航栏下方的浮层。
+   .navbar 是 position: fixed，浮层必须脱离文档流并位于导航栏下方，
+   否则会被导航栏遮住（反馈：outlook 邮箱那一行挡住了仪表盘那一行）。 */
 .dashboard-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: var(--dashboard-panel-top, 56px);
+    z-index: 90;
+    max-height: calc(100vh - var(--dashboard-panel-top, 56px));
+    overflow-y: auto;
     padding: 16px;
     border-bottom: 1px solid var(--skin-border);
     background: var(--skin-surface);
+    box-shadow: 0 16px 32px rgba(17, 24, 39, 0.12);
 }
 
 .dashboard-panel[hidden] {
@@ -278,8 +308,22 @@
 }
 
 @media (max-width: 768px) {
+    .navbar-actions {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
     .top-action-bar {
-        padding: 8px 12px;
+        gap: 4px;
+    }
+
+    /* 小屏只留图标，避免把导航栏挤爆 */
+    .top-action-bar__modules .top-action-btn span {
+        display: none;
+    }
+
+    .top-action-btn {
+        padding: 0 7px;
     }
 
     .dashboard-panel {
