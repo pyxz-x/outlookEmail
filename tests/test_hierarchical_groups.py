@@ -331,3 +331,25 @@ class HierarchicalGroupTests(unittest.TestCase):
         responsive_css = (ROOT_DIR / 'static' / 'css' / 'index' / '08-responsive.css').read_text(encoding='utf-8')
         responsive_actions = responsive_css.split('.group-actions {', 1)[1].split('}', 1)[0]
         self.assertIn('opacity: 1', responsive_actions)
+
+    def test_group_row_keeps_name_left_and_meta_right_on_narrow_panels(self):
+        groups_js = (ROOT_DIR / 'static' / 'js' / 'index' / '02-groups.js').read_text(encoding='utf-8')
+        layout_css = (ROOT_DIR / 'static' / 'css' / 'index' / '03-layout.css').read_text(encoding='utf-8')
+        responsive_css = (ROOT_DIR / 'static' / 'css' / 'index' / '08-responsive.css').read_text(encoding='utf-8')
+
+        # 邮箱数与操作按钮包进同一容器，整体靠右对齐（避免窄面板下把组名挤没）
+        self.assertIn('class="group-meta"', groups_js)
+        meta_block = layout_css.split('.group-meta {', 1)[1].split('}', 1)[0]
+        self.assertIn('margin-left: auto', meta_block)
+        self.assertIn('flex: 0 0 auto', meta_block)
+
+        # 组名左对齐并保留最小可读宽度，窄面板下允许「数量 + 按钮」整体换行
+        row_block = layout_css.split('.group-row-1 {', 1)[1].split('}', 1)[0]
+        self.assertIn('flex-wrap: wrap', row_block)
+        name_block = layout_css.split('.group-name {', 1)[1].split('}', 1)[0]
+        self.assertIn('min-width: 56px', name_block)
+        self.assertIn('text-align: left', name_block)
+
+        # 分组面板在窄屏/横屏下不再被压到 160px
+        self.assertIn('width: 200px', responsive_css)
+        self.assertNotIn('width: 160px', responsive_css)

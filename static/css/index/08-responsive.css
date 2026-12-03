@@ -1,7 +1,18 @@
         /* 响应式 */
         @media (max-width: 1200px) {
             .group-panel {
-                width: 180px;
+                width: 200px;
+            }
+
+            /* 窄面板压缩行内间距与按钮尺寸，给组名留出可读宽度 */
+            .group-row-1 {
+                gap: 6px;
+            }
+
+            .group-action-btn {
+                width: 20px;
+                height: 20px;
+                font-size: 13px;
             }
 
             .account-panel {
@@ -15,7 +26,7 @@
 
         @media (max-width: 1024px) {
             .group-panel {
-                width: 160px;
+                width: 200px;
             }
 
             .account-panel {

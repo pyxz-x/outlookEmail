@@ -358,10 +358,12 @@
                         <div class="group-row-1">
                             ${hasChildren && !isTempGroup ? `<button type="button" class="group-toggle ${collapsed ? 'collapsed' : ''}" onclick="toggleGroupCollapsed(event, ${group.id})" title="${collapsed ? '展开' : '折叠'}">▾</button>` : '<span class="group-toggle-spacer"></span>'}
                             <span class="group-name">${escapeHtml(groupName)}${isTempGroup ? ' ⚡' : ''}</span>
-                            <span class="group-count">${count || 0}</span>
-                            <div class="group-actions">
-                                ${!isSystem ? `<button class="group-action-btn" onclick="event.stopPropagation(); editGroup(${group.id})" title="编辑">✎</button>` : ''}
-                                ${!isDefault && !isSystem ? `<button class="group-action-btn" onclick="event.stopPropagation(); deleteGroup(${group.id})" title="删除">✕</button>` : ''}
+                            <div class="group-meta">
+                                <span class="group-count">${count || 0}</span>
+                                <div class="group-actions">
+                                    ${!isSystem ? `<button class="group-action-btn" onclick="event.stopPropagation(); editGroup(${group.id})" title="编辑">✎</button>` : ''}
+                                    ${!isDefault && !isSystem ? `<button class="group-action-btn" onclick="event.stopPropagation(); deleteGroup(${group.id})" title="删除">✕</button>` : ''}
+                                </div>
                             </div>
                         </div>
                         ${showGroupDescriptions && groupDescription ? `

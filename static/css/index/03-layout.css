@@ -236,6 +236,8 @@
             align-items: center;
             gap: 10px;
             position: relative;
+            /* 窄面板下让「数量 + 操作按钮」整体换到第二行，避免压住组名 */
+            flex-wrap: wrap;
         }
 
         .group-row-1:not(:last-child) {
@@ -285,7 +287,10 @@
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
-            flex: 1;
+            /* 组名左对齐并优先保留可读宽度（不低于 4 个字），过窄时整块换行 */
+            flex: 1 1 auto;
+            min-width: 56px;
+            text-align: left;
         }
 
         .group-row-2 {
@@ -309,12 +314,15 @@
             overflow-wrap: anywhere;
         }
 
+        /* 数量与操作按钮成组靠右，保证各行数量对齐在同一列 */
         .group-meta {
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 4px;
             min-width: 0;
             flex-wrap: wrap;
+            margin-left: auto;
+            flex: 0 0 auto;
         }
 
         .group-count {
@@ -324,6 +332,7 @@
             padding: 2px 8px;
             border-radius: 10px;
             transition: opacity 0.15s;
+            flex: 0 0 auto;
         }
 
         .group-item.active .group-count {
@@ -356,8 +365,11 @@
         .group-actions {
             display: flex;
             align-items: center;
+            justify-content: flex-end;
             gap: 2px;
             flex: 0 0 auto;
+            /* 预留固定宽度，保证各行「数量」对齐在同一列 */
+            min-width: 46px;
             padding-left: 2px;
             opacity: 0;
             pointer-events: none;
