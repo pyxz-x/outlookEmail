@@ -41,8 +41,9 @@ async function refreshRefreshStrategySettings() {
         const legacyModeInput = document.querySelector('input[name="refreshStrategyMode"][value="legacy"]');
         const legacyConfigButton = document.querySelector('#refreshLegacySettingsSummary button');
         const legacyModeDescription = document.getElementById('refreshLegacyModeDescription');
-        legacyModeInput.disabled = !strategy.legacy_available;
-        legacyConfigButton.disabled = !strategy.legacy_available;
+        if (legacyModeInput) legacyModeInput.disabled = !strategy.legacy_available;
+        // 设置页已移除「刷新策略」区块，旧策略配置入口按钮不复存在
+        if (legacyConfigButton) legacyConfigButton.disabled = !strategy.legacy_available;
         document.getElementById('refreshStrategyExpiryWindowDays').value = strategy.expiry_window_days;
         document.getElementById('refreshStrategyDefaultLifetimeDays').value = strategy.default_lifetime_days;
         document.getElementById('refreshStrategyIncludeMissingAnchor').checked = strategy.include_missing_anchor;
@@ -52,10 +53,10 @@ async function refreshRefreshStrategySettings() {
             legacyModeDescription.textContent = explanation;
             legacyDescription.textContent = explanation;
         } else if (strategy.legacy_use_cron) {
-            legacyModeDescription.textContent = '按通用设置中的旧 Cron 配置刷新全部 Outlook 账号，可能错过微软的轮换窗口。';
+            legacyModeDescription.textContent = '按历史保存的旧 Cron 配置刷新全部 Outlook 账号，可能错过微软的轮换窗口。';
             legacyDescription.textContent = `旧版 Cron 当前为“${strategy.legacy_cron}”；每次触发都会全量刷新 Outlook 账号。`;
         } else {
-            legacyModeDescription.textContent = '按通用设置中的旧周期配置刷新全部 Outlook 账号，可能错过微软的轮换窗口。';
+            legacyModeDescription.textContent = '按历史保存的旧周期配置刷新全部 Outlook 账号，可能错过微软的轮换窗口。';
             legacyDescription.textContent = `旧版全量刷新周期为 ${strategy.legacy_interval_days} 天；其余旧字段和值保持不变。`;
         }
         syncRefreshStrategyModeUI();
@@ -77,16 +78,6 @@ async function loadLegacyRefreshStrategyStatus() {
             : strategy.mode === 'legacy'
             ? `当前生效模式：${modeLabel}。本区旧启停、Cron 和周期配置正在控制自动刷新。`
             : `当前生效模式：${modeLabel}。旧周期字段保留但只读；选择新模式并保存后，旧策略会永久关闭。`;
-        const legacyControls = document.querySelectorAll(
-            '#settingsRefreshSection #enableScheduledRefresh, '
-            + '#settingsRefreshSection input[name="refreshStrategy"], '
-            + '#settingsRefreshSection #refreshIntervalDays, '
-            + '#settingsRefreshSection #refreshCron, '
-            + '#settingsRefreshSection #cronStrategyContainer button'
-        );
-        legacyControls.forEach(control => {
-            control.disabled = strategy.mode !== 'legacy' || !strategy.legacy_available;
-        });
     } catch (error) {
         status.textContent = '当前生效模式由独立刷新策略页面管理。';
     }
@@ -146,12 +137,6 @@ function hideRefreshStrategyManagement(updateLocation = true) {
         [...url.searchParams.keys()].filter(key => key.startsWith('refresh_strategy_')).forEach(key => url.searchParams.delete(key));
         window.history.pushState({}, '', url);
     }
-}
-
-async function openLegacyRefreshSettings() {
-    hideRefreshStrategyManagement();
-    await showSettingsModal();
-    setTimeout(() => scrollSettingsSection('settingsRefreshSection'), 0);
 }
 
 document.addEventListener('DOMContentLoaded', () => {

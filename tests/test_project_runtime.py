@@ -2965,8 +2965,11 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
     def test_settings_sidebar_orders_remaining_sections_and_hides_temp_mail(self):
         settings_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
 
-        self.assertLess(settings_html.index('data-target="settingsGeneralSection"'), settings_html.index('data-target="settingsRefreshSection"'))
-        self.assertLess(settings_html.index('data-target="settingsRefreshSection"'), settings_html.index('data-target="settingsWebdavBackupSection"'))
+        # 刷新策略入口已从设置页移除，改由导航栏「自动刷新」按钮打开独立弹窗
+        self.assertNotIn('data-target="settingsRefreshSection"', settings_html)
+        self.assertNotIn('id="settingsRefreshSection"', settings_html)
+        self.assertLess(settings_html.index('data-target="settingsGeneralSection"'), settings_html.index('data-target="settingsAutoAuthSection"'))
+        self.assertLess(settings_html.index('data-target="settingsAutoAuthSection"'), settings_html.index('data-target="settingsWebdavBackupSection"'))
         self.assertNotIn('data-target="settingsNormalMailRetentionSection"', settings_html)
         self.assertNotIn('id="settingsNormalMailRetentionSection"', settings_html)
 
@@ -2976,6 +2979,10 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         for removed_section in ('settingsCloudflareSection', 'settingsAccessSection', 'settingsDuckMailSection'):
             self.assertNotIn('data-target="%s"' % removed_section, settings_html)
             self.assertNotIn('id="%s"' % removed_section, settings_html)
+
+        strategy_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'refresh-strategy-management.html').read_text(encoding='utf-8')
+        self.assertNotIn('openLegacyRefreshSettings', strategy_html)
+        self.assertIn('id="refreshLegacySettingsSummary"', strategy_html)
 
     def test_cloudflare_channel_form_actions_distinguish_create_and_reset(self):
         settings_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '07-settings.js').read_text(encoding='utf-8')

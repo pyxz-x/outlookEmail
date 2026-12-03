@@ -475,21 +475,29 @@
 
         // 切换刷新策略
         function toggleRefreshStrategy() {
-            const strategy = document.querySelector('input[name="refreshStrategy"]:checked').value;
-            document.getElementById('daysStrategyContainer').style.display = strategy === 'days' ? 'block' : 'none';
-            document.getElementById('cronStrategyContainer').style.display = strategy === 'cron' ? 'block' : 'none';
+            const checkedStrategy = document.querySelector('input[name="refreshStrategy"]:checked');
+            if (!checkedStrategy) return;
+            const strategy = checkedStrategy.value;
+            const daysContainer = document.getElementById('daysStrategyContainer');
+            if (daysContainer) daysContainer.style.display = strategy === 'days' ? 'block' : 'none';
+            const cronContainer = document.getElementById('cronStrategyContainer');
+            if (cronContainer) cronContainer.style.display = strategy === 'cron' ? 'block' : 'none';
         }
 
         // 选择 Cron 样例
         async function selectCronExample(cronExpr) {
-            document.getElementById('refreshCron').value = cronExpr;
+            const cronInput = document.getElementById('refreshCron');
+            if (!cronInput) return;
+            cronInput.value = cronExpr;
             await validateCronExpression();
         }
 
         // 验证 Cron 表达式
         async function validateCronExpression() {
-            const cronExpr = document.getElementById('refreshCron').value.trim();
+            const cronInput = document.getElementById('refreshCron');
             const resultEl = document.getElementById('cronValidationResult');
+            if (!cronInput || !resultEl) return;
+            const cronExpr = cronInput.value.trim();
 
             if (!cronExpr) {
                 resultEl.innerHTML = '';
@@ -1634,10 +1642,15 @@
                     const currentPasswordInput = document.getElementById('settingsCurrentPassword');
                     if (currentPasswordInput) currentPasswordInput.value = '';
 
-                    document.getElementById('refreshIntervalDays').value = data.settings.refresh_interval_days || '30';
-                    document.getElementById('refreshDelaySeconds').value = data.settings.refresh_delay_seconds || '5';
-                    document.getElementById('refreshCron').value = data.settings.refresh_cron || '0 2 * * *';
-                    document.getElementById('enableScheduledRefresh').checked = data.settings.enable_scheduled_refresh !== 'false';
+                    // 设置页已移除「刷新策略」区块，旧字段可能不存在（刷新策略在独立弹窗中管理）
+                    const refreshIntervalDaysEl = document.getElementById('refreshIntervalDays');
+                    if (refreshIntervalDaysEl) refreshIntervalDaysEl.value = data.settings.refresh_interval_days || '30';
+                    const refreshDelaySecondsEl = document.getElementById('refreshDelaySeconds');
+                    if (refreshDelaySecondsEl) refreshDelaySecondsEl.value = data.settings.refresh_delay_seconds || '5';
+                    const refreshCronEl = document.getElementById('refreshCron');
+                    if (refreshCronEl) refreshCronEl.value = data.settings.refresh_cron || '0 2 * * *';
+                    const enableScheduledRefreshEl = document.getElementById('enableScheduledRefresh');
+                    if (enableScheduledRefreshEl) enableScheduledRefreshEl.checked = data.settings.enable_scheduled_refresh !== 'false';
                     const mailFetchTimeoutSeconds = data.settings.mail_fetch_timeout_seconds || '120';
                     document.getElementById('mailFetchTimeoutSeconds').value = mailFetchTimeoutSeconds;
                     setMailFetchTimeoutSeconds(mailFetchTimeoutSeconds);
@@ -1689,8 +1702,11 @@
                     setSelectedForwardChannels(data.settings.forward_channels || []);
 
                     const useCron = data.settings.use_cron_schedule === 'true';
-                    document.querySelector('input[name="refreshStrategy"][value="' + (useCron ? 'cron' : 'days') + '"]').checked = true;
-                    toggleRefreshStrategy();
+                    const refreshStrategyRadio = document.querySelector('input[name="refreshStrategy"][value="' + (useCron ? 'cron' : 'days') + '"]');
+                    if (refreshStrategyRadio) {
+                        refreshStrategyRadio.checked = true;
+                        toggleRefreshStrategy();
+                    }
                     syncSmtpProviderUI(false);
                     syncForwardExecutionModeUI();
                     await loadCloudflareChannelsForSettings();
@@ -1712,12 +1728,19 @@
             const currentPassword = document.getElementById('settingsCurrentPassword')?.value || '';
             const apiKey = readSettingInputValue('settingsApiKey');
             const externalApiKey = document.getElementById('settingsExternalApiKey').value.trim();
-            const refreshDays = document.getElementById('refreshIntervalDays').value;
-            const refreshDelay = document.getElementById('refreshDelaySeconds').value;
-            const refreshCron = document.getElementById('refreshCron').value.trim();
+            // 设置页已移除「刷新策略」区块：旧字段不存在时不再提交这些设置项
+            const refreshIntervalDaysEl = document.getElementById('refreshIntervalDays');
+            const refreshDelaySecondsEl = document.getElementById('refreshDelaySeconds');
+            const refreshCronEl = document.getElementById('refreshCron');
+            const refreshStrategyEl = document.querySelector('input[name="refreshStrategy"]:checked');
+            const enableScheduledRefreshEl = document.getElementById('enableScheduledRefresh');
+            const legacyRefreshFieldsAvailable = !!(refreshIntervalDaysEl && refreshDelaySecondsEl && refreshStrategyEl && enableScheduledRefreshEl);
+            const refreshDays = refreshIntervalDaysEl ? refreshIntervalDaysEl.value : '';
+            const refreshDelay = refreshDelaySecondsEl ? refreshDelaySecondsEl.value : '';
+            const refreshCron = refreshCronEl ? refreshCronEl.value.trim() : '';
             const appTimeZone = document.getElementById('settingsAppTimezone').value.trim();
-            const strategy = document.querySelector('input[name="refreshStrategy"]:checked').value;
-            const enableScheduled = document.getElementById('enableScheduledRefresh').checked;
+            const strategy = refreshStrategyEl ? refreshStrategyEl.value : '';
+            const enableScheduled = enableScheduledRefreshEl ? enableScheduledRefreshEl.checked : false;
             const mailFetchTimeoutSeconds = parseInt(document.getElementById('mailFetchTimeoutSeconds').value || '120', 10);
             const showAccountCreatedAt = !!document.getElementById('settingsShowAccountCreatedAt')?.checked;
             const showAccountSortOrder = !!document.getElementById('settingsShowAccountSortOrder')?.checked;
@@ -1902,10 +1925,12 @@
                 }
             }
 
-            settings.refresh_interval_days = days;
-            settings.refresh_delay_seconds = delay;
-            settings.use_cron_schedule = strategy === 'cron';
-            settings.enable_scheduled_refresh = enableScheduled;
+            if (legacyRefreshFieldsAvailable) {
+                settings.refresh_interval_days = days;
+                settings.refresh_delay_seconds = delay;
+                settings.use_cron_schedule = strategy === 'cron';
+                settings.enable_scheduled_refresh = enableScheduled;
+            }
             settings.app_timezone = appTimeZone;
             settings.mail_fetch_timeout_seconds = mailFetchTimeoutSeconds;
             settings.show_account_created_at = showAccountCreatedAt;
@@ -1950,7 +1975,7 @@
                 settings.webdav_backup_verify_password = webdavBackupVerifyPassword;
             }
 
-            if (strategy === 'cron') {
+            if (legacyRefreshFieldsAvailable && strategy === 'cron') {
                 if (!refreshCron) {
                     showToast('请输入 Cron 表达式', 'error');
                     return;

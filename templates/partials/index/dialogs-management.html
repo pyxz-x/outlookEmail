@@ -18,12 +18,6 @@
                                     </button>
                                 </li>
                                 <li>
-                                    <button type="button" class="settings-sidebar-link" data-target="settingsRefreshSection" onclick="scrollSettingsSection('settingsRefreshSection', this)">
-                                        <strong>刷新策略</strong>
-                                        <span>定时刷新开关、周期策略与请求节奏</span>
-                                    </button>
-                                </li>
-                                <li>
                                     <button type="button" class="settings-sidebar-link" data-target="settingsAutoAuthSection" onclick="scrollSettingsSection('settingsAutoAuthSection', this)">
                                         <strong>自动授权</strong>
                                         <span>本机浏览器路径与自动填写登录</span>
@@ -117,93 +111,6 @@
                                 </div>
                             </div>
                         </section>
-
-                <section class="settings-section" id="settingsRefreshSection">
-                    <div class="settings-section-head">
-                        <span class="settings-section-kicker">Scheduler</span>
-                        <h4>旧版 Token 刷新配置</h4>
-                        <p>旧周期参数仅在独立刷新策略页选择“旧周期全量刷新”时生效；邮箱间隔适用于各类刷新操作。</p>
-                    </div>
-                        <div class="settings-panel settings-panel-stack">
-                        <div class="settings-note" role="note">
-                            <strong>旧策略的限制：</strong>固定周期全量刷新可能刚好错过微软返回新 Refresh Token 的时间窗口，继续使用旧令牌可能导致账号失效。新策略会每日检查临近到期账号。选择到期或停用模式后旧策略会永久关闭，旧 Cron 和周期值保留但不能重新启用。
-                            <button class="btn btn-secondary" type="button" onclick="showRefreshStrategyManagement()">打开刷新策略设置</button>
-                        </div>
-                        <div id="legacyRefreshStrategyStatus" class="settings-note" role="status">当前生效模式由独立刷新策略页面管理。</div>
-                        <div class="settings-panel-grid settings-panel-grid--compact">
-                            <div class="form-group">
-                                <label class="settings-toggle settings-toggle--card">
-                                    <input type="checkbox" id="enableScheduledRefresh" checked>
-                                    <span class="form-label">启用旧版定时刷新</span>
-                                </label>
-                                <div class="form-hint">旧模式下关闭此开关会永久退役旧策略，不能重新启用；保存到期或停用模式也会自动关闭它。</div>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">邮箱间刷新间隔</label>
-                                <div class="input-inline">
-                                    <input type="number" class="form-input" id="refreshDelaySeconds" min="0" max="60" value="5" placeholder="5">
-                                    <span>秒</span>
-                                </div>
-                                <div class="form-hint">建议设置为 5-10 秒，避免频繁请求触发 API 限流。</div>
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">旧版全量刷新触发方式</label>
-                            <div class="settings-choice-row">
-                                <label class="settings-choice-card">
-                                    <input type="radio" name="refreshStrategy" value="days" checked onchange="toggleRefreshStrategy()">
-                                    <span class="settings-choice-card__content">
-                                        <span class="settings-choice-card__title">按周期全量刷新</span>
-                                        <span class="settings-choice-card__meta">每日检查周期，达到间隔后刷新全部 Outlook 账号。</span>
-                                    </span>
-                                </label>
-                                <label class="settings-choice-card">
-                                    <input type="radio" name="refreshStrategy" value="cron" onchange="toggleRefreshStrategy()">
-                                    <span class="settings-choice-card__content">
-                                        <span class="settings-choice-card__title">Cron 全量刷新</span>
-                                        <span class="settings-choice-card__meta">每次 Cron 触发时刷新全部 Outlook 账号。</span>
-                                    </span>
-                                </label>
-                            </div>
-                        </div>
-
-                        <div id="daysStrategyContainer" class="settings-subpanel">
-                            <div class="form-group">
-                                <label class="form-label">旧版全量刷新周期（兼容保留）</label>
-                                <div class="input-inline">
-                                    <input type="number" class="form-input" id="refreshIntervalDays" min="1" max="90" value="30" placeholder="30">
-                                    <span>天</span>
-                                </div>
-                                <div class="form-hint">仅旧周期模式使用：每日检查是否已达到此全量刷新间隔；到期模式不会读取此值。</div>
-                            </div>
-                        </div>
-
-                        <div id="cronStrategyContainer" class="settings-subpanel" style="display: none;">
-                            <div class="form-group">
-                                <label class="form-label">Cron 表达式</label>
-                                <input type="text" class="form-input" id="refreshCron" placeholder="0 2 * * *" value="0 2 * * *">
-                                <div class="form-hint">格式：分 时 日 月 星期，例如 <code>0 2 * * *</code> 表示每天凌晨 2:00。</div>
-                            </div>
-
-                            <div class="form-group">
-                                <label class="form-label">常用样例</label>
-                                <div class="settings-button-grid">
-                                    <button class="btn btn-sm btn-secondary" onclick="selectCronExample('0 2 * * *')">每天凌晨 2:00</button>
-                                    <button class="btn btn-sm btn-secondary" onclick="selectCronExample('0 2 * * 1')">每周一凌晨 2:00</button>
-                                    <button class="btn btn-sm btn-secondary" onclick="selectCronExample('0 2 1 * *')">每月 1 号凌晨 2:00</button>
-                                    <button class="btn btn-sm btn-secondary" onclick="selectCronExample('0 2 */3 * *')">每 3 天凌晨 2:00</button>
-                                    <button class="btn btn-sm btn-secondary" onclick="selectCronExample('0 */12 * * *')">每 12 小时</button>
-                                </div>
-                            </div>
-
-                            <div class="form-group">
-                                <button class="btn btn-secondary" onclick="validateCronExpression()">验证表达式</button>
-                                <div id="cronValidationResult" class="settings-note" style="display: none;"></div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
 
                 <section class="settings-section" id="settingsAutoAuthSection">
                     <div class="settings-section-head">
