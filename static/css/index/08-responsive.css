@@ -156,17 +156,6 @@
                 background: inherit;
             }
 
-            .group-actions {
-                opacity: 1;
-                pointer-events: auto;
-                position: static;
-                transform: none;
-            }
-
-            .group-item:has(.group-action-btn):hover .group-count {
-                opacity: 1;
-            }
-
             .group-row-2 {
                 align-items: flex-start;
             }

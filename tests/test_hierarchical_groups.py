@@ -311,3 +311,19 @@ class HierarchicalGroupTests(unittest.TestCase):
         self.assertIn('syncExportGroupCheckboxStates', accounts_js)
         self.assertIn("document.querySelectorAll('.export-group-checkbox:checked')", accounts_js)
         self.assertNotIn('hasSelectedExportGroupHierarchyConflict', accounts_js)
+
+    def test_group_rows_use_symbol_actions_without_color_dot(self):
+        groups_js = (ROOT_DIR / 'static' / 'js' / 'index' / '02-groups.js').read_text(encoding='utf-8')
+        layout_css = (ROOT_DIR / 'static' / 'css' / 'index' / '03-layout.css').read_text(encoding='utf-8')
+
+        # 组名前的圆点已从树形渲染中移除
+        self.assertNotIn('class="group-color"', groups_js)
+        # 编辑/删除使用单色文字符号，而不是 emoji 图标
+        self.assertIn('>✎</button>', groups_js)
+        self.assertIn('>✕</button>', groups_js)
+        self.assertNotIn('✏️', groups_js)
+        self.assertNotIn('🗑️', groups_js)
+        # 操作按钮紧随邮箱数常显（不再绝对定位 + 悬浮显示）
+        actions_block = layout_css.split('.group-actions {', 1)[1].split('}', 1)[0]
+        self.assertNotIn('position: absolute', actions_block)
+        self.assertNotIn('opacity: 0', actions_block)

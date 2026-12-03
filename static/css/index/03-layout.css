@@ -330,10 +330,6 @@
             background-color: #d8d8d8;
         }
 
-        .group-item:has(.group-action-btn):hover .group-count {
-            opacity: 0;
-        }
-
         .group-id-badge {
             display: inline-flex;
             align-items: center;
@@ -356,38 +352,34 @@
             color: #3730a3;
         }
 
+        /* 编辑/删除按钮紧随邮箱数之后常显，不再悬浮才出现 */
         .group-actions {
-            position: absolute;
-            right: 0;
-            top: 50%;
-            transform: translateY(-50%);
             display: flex;
-            gap: 4px;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.15s;
-            background-color: inherit;
-            padding-left: 8px;
-        }
-
-        .group-item:hover .group-actions {
-            opacity: 1;
-            pointer-events: auto;
+            align-items: center;
+            gap: 2px;
+            flex: 0 0 auto;
+            padding-left: 2px;
         }
 
         .group-action-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            padding: 0;
             background: none;
             border: none;
-            color: #999;
+            color: #98a2b3;
             cursor: pointer;
-            padding: 2px 6px;
-            font-size: 12px;
-            border-radius: 4px;
+            font-size: 14px;
+            line-height: 1;
+            border-radius: 6px;
         }
 
         .group-action-btn:hover {
-            background-color: #e0e0e0;
-            color: #666;
+            background-color: #eceff3;
+            color: #475467;
         }
 
         .group-action-btn:disabled {
