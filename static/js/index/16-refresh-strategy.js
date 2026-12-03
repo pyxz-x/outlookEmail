@@ -10,17 +10,6 @@ async function refreshStrategyRequest(url, options = {}) {
     return data;
 }
 
-function isDedicatedRefreshStrategyUI() {
-    return document.getElementById('refreshStrategyManagementView')?.dataset.refreshStrategyWorkspace === 'true';
-}
-
-function setRefreshStrategyLocation(replace = true) {
-    if (!isDedicatedRefreshStrategyUI() || typeof window === 'undefined') return;
-    const url = new URL(window.location.href);
-    url.pathname = '/refresh-strategy';
-    window.history[replace ? 'replaceState' : 'pushState']({}, '', url);
-}
-
 function getRefreshStrategyMode() {
     return document.querySelector('input[name="refreshStrategyMode"]:checked')?.value || 'expiry';
 }
@@ -79,7 +68,7 @@ async function loadLegacyRefreshStrategyStatus() {
             ? `当前生效模式：${modeLabel}。本区旧启停、Cron 和周期配置正在控制自动刷新。`
             : `当前生效模式：${modeLabel}。旧周期字段保留但只读；选择新模式并保存后，旧策略会永久关闭。`;
     } catch (error) {
-        status.textContent = '当前生效模式由独立刷新策略页面管理。';
+        status.textContent = '当前生效模式由刷新策略弹窗管理。';
     }
 }
 
@@ -117,33 +106,27 @@ async function saveRefreshStrategySettings(button) {
     }
 }
 
-async function showRefreshStrategyManagement(updateLocation = true) {
-    closeAllModals();
+async function showRefreshStrategyManagement() {
     if (typeof closeNavbarActionsMenu === 'function') closeNavbarActionsMenu();
     if (typeof closeMobilePanels === 'function') closeMobilePanels();
     if (typeof hideForwardingManagement === 'function') hideForwardingManagement(false);
-    document.getElementById('refreshStrategyManagementView').hidden = false;
-    document.documentElement.classList.add('refresh-strategy-workspace-open');
-    if (updateLocation) setRefreshStrategyLocation(window.location.pathname === '/refresh-strategy');
+    showModal('refreshStrategyModal');
     await refreshRefreshStrategySettings();
 }
 
-function hideRefreshStrategyManagement(updateLocation = true) {
-    document.getElementById('refreshStrategyManagementView').hidden = true;
-    document.documentElement.classList.remove('refresh-strategy-workspace-open');
-    if (updateLocation) {
-        const url = new URL(window.location.href);
-        url.pathname = '/';
-        [...url.searchParams.keys()].filter(key => key.startsWith('refresh_strategy_')).forEach(key => url.searchParams.delete(key));
-        window.history.pushState({}, '', url);
-    }
+function hideRefreshStrategyManagement() {
+    window.__refreshStrategyDeepLinkClosed = true;
+    hideModal('refreshStrategyModal');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    const restoreWorkspace = () => {
-        if (window.location.pathname === '/refresh-strategy') showRefreshStrategyManagement(false);
-        else hideRefreshStrategyManagement(false);
+    // 兼容旧书签：访问 /refresh-strategy 时以弹窗形式打开刷新策略。
+    // 应用初始化（initCSRFToken 之后）会统一关闭模态框，因此这里延迟到 load 之后再补开一次。
+    if (window.location.pathname !== '/refresh-strategy') return;
+    const openStrategyFromDeepLink = () => {
+        if (window.__refreshStrategyDeepLinkClosed) return;
+        showRefreshStrategyManagement();
     };
-    window.addEventListener('popstate', restoreWorkspace);
-    if (window.location.pathname === '/refresh-strategy') restoreWorkspace();
+    window.addEventListener('load', openStrategyFromDeepLink);
+    window.setTimeout(openStrategyFromDeepLink, 800);
 });

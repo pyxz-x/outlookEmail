@@ -2993,6 +2993,17 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         self.assertNotIn('openLegacyRefreshSettings', strategy_html)
         self.assertIn('id="refreshLegacySettingsSummary"', strategy_html)
 
+        # 自动刷新与「Token 刷新管理」一致，使用弹窗而不是独立整页工作区
+        self.assertIn('id="refreshStrategyModal"', strategy_html)
+        self.assertIn('class="modal-content refresh-strategy-modal-content"', strategy_html)
+        self.assertNotIn('refresh-strategy-view', strategy_html)
+        self.assertNotIn('data-refresh-strategy-workspace', strategy_html)
+        strategy_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '16-refresh-strategy.js').read_text(encoding='utf-8')
+        self.assertIn("showModal('refreshStrategyModal');", strategy_js)
+        self.assertIn("hideModal('refreshStrategyModal');", strategy_js)
+        self.assertNotIn("url.pathname = '/refresh-strategy'", strategy_js)
+        self.assertNotIn('refresh-strategy-workspace-open', strategy_js)
+
     def test_cloudflare_channel_form_actions_distinguish_create_and_reset(self):
         settings_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '07-settings.js').read_text(encoding='utf-8')
 
