@@ -252,12 +252,14 @@ class SystemSkinManagementTests(unittest.TestCase):
         self.assertIn("url_for('bundled_index_css', v=frontend_asset_hash)", html)
         self.assertNotRegex(html, r"url_for\('static', filename='js/index/[^']+'\)")
 
-    def test_bundled_index_css_cache_control_depends_on_version_param(self):
+    def test_bundled_index_css_always_revalidates(self):
         asset_hash = web_outlook_app.get_frontend_asset_hash()
 
         versioned_response = self.client.get(f'/assets/index.css?v={asset_hash}')
         self.assertEqual(versioned_response.status_code, 200)
-        self.assertIn('immutable', versioned_response.headers.get('Cache-Control', ''))
+        # 带版本号的样式也必须协商缓存，否则浏览器会永久使用旧样式
+        self.assertNotIn('immutable', versioned_response.headers.get('Cache-Control', ''))
+        self.assertIn('no-cache', versioned_response.headers.get('Cache-Control', ''))
         self.assertIn(f'"index-{web_outlook_app.compute_static_assets_hash(web_outlook_app.INDEX_CSS_FILES)}"',
                       versioned_response.headers.get('ETag', ''))
 

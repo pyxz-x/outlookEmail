@@ -172,10 +172,11 @@ def bundled_index_css():
     )
     response = Response(combined_css, mimetype='text/css')
     response.headers['ETag'] = f'"index-{compute_static_assets_hash(INDEX_CSS_FILES)}"'
-    if request.args.get('v'):
-        response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
-    else:
-        response.headers['Cache-Control'] = 'no-cache, max-age=0'
+    # 说明：这里以前对带 v 参数（内容哈希）的请求返回一年期 immutable 缓存。
+    # 一旦浏览器缓存了某个 v 的响应，而页面 HTML 又是旧的 v（例如标签页长期未刷新、
+    # 或经过代理缓存的 HTML），样式改动就再也看不到了。改为始终协商缓存：
+    # 内容未变时仍返回 304，不会增加实际传输量。
+    response.headers['Cache-Control'] = 'no-cache, must-revalidate'
     return response
 
 
