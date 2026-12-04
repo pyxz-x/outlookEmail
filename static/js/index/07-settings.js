@@ -1722,8 +1722,18 @@
             }
         }
 
-        async function saveSettings() {
+        async function saveSettings(scope = 'all') {
             ensureForwardingSettingsUI();
+            // 设置页按模块分别保存：general（常规设置）/ autoAuth（自动授权）/ webdav（WebDAV 备份）；
+            // scope 为 'all' 时一次性保存全部（保留给内部调用与旧测试使用）。
+            const saveScopes = scope === 'all'
+                ? ['general', 'autoAuth', 'webdav', 'forwarding']
+                : [scope];
+            const savesGeneral = saveScopes.includes('general');
+            const savesAutoAuth = saveScopes.includes('autoAuth');
+            const savesWebdav = saveScopes.includes('webdav');
+            const savesForwarding = saveScopes.includes('forwarding');
+            const scopeLabel = { general: '常规设置', autoAuth: '自动授权', webdav: 'WebDAV 备份' }[scope] || '设置';
             const password = document.getElementById('settingsPassword').value;
             const currentPassword = document.getElementById('settingsCurrentPassword')?.value || '';
             const apiKey = readSettingInputValue('settingsApiKey');
@@ -1757,7 +1767,7 @@
             const namedForwardingUI = typeof usesNamedForwardingSettings === 'function' && usesNamedForwardingSettings();
             const forwardChannels = namedForwardingUI ? [] : getSelectedForwardChannels();
 
-            if (password) {
+            if (savesGeneral && password) {
                 if (!currentPassword) {
                     showToast('修改登录密码需要输入当前密码', 'error');
                     return;
@@ -1836,15 +1846,15 @@
                     return;
                 }
             }
-            if (!isValidAppTimeZone(appTimeZone)) {
+            if (savesGeneral && !isValidAppTimeZone(appTimeZone)) {
                 showToast('Invalid time zone', 'error');
                 return;
             }
-            if (Number.isNaN(mailFetchTimeoutSeconds) || mailFetchTimeoutSeconds < 30 || mailFetchTimeoutSeconds > 300) {
+            if (savesGeneral && (Number.isNaN(mailFetchTimeoutSeconds) || mailFetchTimeoutSeconds < 30 || mailFetchTimeoutSeconds > 300)) {
                 showToast('邮件获取超时必须在 30-300 秒之间', 'error');
                 return;
             }
-            if (typeof isDedicatedForwardingUI !== 'function' || !isDedicatedForwardingUI()) {
+            if (savesForwarding && (typeof isDedicatedForwardingUI !== 'function' || !isDedicatedForwardingUI())) {
             if (Number.isNaN(forwardSeconds) || forwardSeconds < 20 || forwardSeconds > 3600) {
                 showToast('转发轮询间隔必须在 20-3600 秒之间', 'error');
                 return;
@@ -1866,43 +1876,43 @@
                 return;
             }
             }
-            if (forwardChannels.includes('smtp') && !smtpRecipient) {
+            if (savesForwarding && forwardChannels.includes('smtp') && !smtpRecipient) {
                 showToast('启用 SMTP 转发时必须填写转发到邮箱', 'error');
                 return;
             }
-            if (forwardChannels.includes('smtp') && !smtpHost) {
+            if (savesForwarding && forwardChannels.includes('smtp') && !smtpHost) {
                 showToast('启用 SMTP 转发时必须填写 SMTP 主机', 'error');
                 return;
             }
-            if (forwardChannels.includes('smtp') && !smtpUsername && !smtpFromEmail) {
+            if (savesForwarding && forwardChannels.includes('smtp') && !smtpUsername && !smtpFromEmail) {
                 showToast('至少需要填写 SMTP 用户名或发件人邮箱之一', 'error');
                 return;
             }
-            if (forwardChannels.includes('smtp') && (Number.isNaN(smtpPort) || smtpPort < 1 || smtpPort > 65535)) {
+            if (savesForwarding && forwardChannels.includes('smtp') && (Number.isNaN(smtpPort) || smtpPort < 1 || smtpPort > 65535)) {
                 showToast('SMTP 端口无效', 'error');
                 return;
             }
-            if (forwardChannels.includes('telegram') && !telegramBotToken) {
+            if (savesForwarding && forwardChannels.includes('telegram') && !telegramBotToken) {
                 showToast('启用 TG 转发时必须填写 Telegram Bot Token', 'error');
                 return;
             }
-            if (forwardChannels.includes('telegram') && !telegramChatId) {
+            if (savesForwarding && forwardChannels.includes('telegram') && !telegramChatId) {
                 showToast('启用 TG 转发时必须填写 Telegram Chat ID', 'error');
                 return;
             }
-            if (!namedForwardingUI && telegramTopicId && !/^\d+$/.test(telegramTopicId)) {
+            if (savesForwarding && !namedForwardingUI && telegramTopicId && !/^\d+$/.test(telegramTopicId)) {
                 showToast('Telegram Topic ID 必须是纯数字', 'error');
                 return;
             }
-            if (forwardChannels.includes('wecom') && !wecomWebhookUrl) {
+            if (savesForwarding && forwardChannels.includes('wecom') && !wecomWebhookUrl) {
                 showToast('启用企业微信转发时必须填写 Webhook 地址', 'error');
                 return;
             }
-            if (forwardChannels.includes('feishu') && !hasFeishuWebhook(feishuDraft)) {
+            if (savesForwarding && forwardChannels.includes('feishu') && !hasFeishuWebhook(feishuDraft)) {
                 showToast('启用飞书转发时必须填写 Webhook 地址', 'error');
                 return;
             }
-            if (webdavBackupChanged) {
+            if (savesWebdav && webdavBackupChanged) {
                 if (!webdavBackupVerifyPassword) {
                     showToast('修改 WebDAV 备份设置需要输入登录密码', 'error');
                     return;
@@ -1974,7 +1984,7 @@
             settings.feishu_clear_sign_secret = feishuDraft.clear_sign_secret;
             if (namedForwardingUI) omitLegacyForwardingFields(settings);
 
-            if (webdavBackupChanged) {
+            if (savesWebdav && webdavBackupChanged) {
                 Object.assign(settings, webdavBackupSettings);
                 settings.webdav_backup_verify_password = webdavBackupVerifyPassword;
             }
@@ -1987,10 +1997,34 @@
                 settings.refresh_cron = refreshCron;
             }
 
+            // 只提交当前模块负责的设置项，避免「保存常规设置」顺带写入其它模块的内容。
+            const settingsScopePrefixes = {
+                general: ['login_password', 'current_login_password', 'gptmail_api_key', 'external_api_key',
+                    'duckmail_', 'cloudflare_ai_', 'refresh_interval_days', 'refresh_delay_seconds',
+                    'use_cron_schedule', 'enable_scheduled_refresh', 'refresh_cron', 'app_timezone',
+                    'mail_fetch_timeout_seconds', 'show_account_created_at', 'show_account_sort_order',
+                    'show_group_id', 'show_project_management', 'normal_mail_local_retention_enabled'],
+                autoAuth: ['outlook_auto_auth_browser_path'],
+                webdav: ['webdav_backup_'],
+                forwarding: ['forward_', 'email_forward_recipient', 'smtp_', 'telegram_',
+                    'wecom_webhook_url', 'feishu_webhook_url', 'feishu_sign_secret', 'feishu_clear_sign_secret']
+            };
+            const scopePrefixes = scope === 'all' ? null : (settingsScopePrefixes[scope] || []);
+            const payload = {};
+            if (!scopePrefixes) {
+                Object.assign(payload, settings);
+            } else {
+                Object.keys(settings).forEach((key) => {
+                    if (scopePrefixes.some((prefix) => key === prefix || key.indexOf(prefix) === 0)) {
+                        payload[key] = settings[key];
+                    }
+                });
+            }
+
             const savedMessageCount = Number(lastNormalMailRetentionStatus?.saved_message_count || 0);
             const wasRetentionEnabled = isNormalMailLocalRetentionEnabled();
             let shouldClearNormalMailRetentionCache = false;
-            if (retentionToggleAvailable && wasRetentionEnabled && !normalMailLocalRetentionEnabled && savedMessageCount > 0) {
+            if (savesGeneral && retentionToggleAvailable && wasRetentionEnabled && !normalMailLocalRetentionEnabled && savedMessageCount > 0) {
                 const confirmed = await showConfirmModal(
                     '关闭普通邮箱本地保留将清理已保存的普通邮箱本地缓存数据。此操作不可恢复，是否继续？',
                     { title: '关闭普通邮箱本地保留', confirmText: '确认关闭并清理' }
@@ -2007,7 +2041,7 @@
                 const response = await fetch('/api/settings', {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(settings)
+                    body: JSON.stringify(payload)
                 });
 
                 data = await response.json();
@@ -2021,21 +2055,23 @@
                 return;
             }
 
+            if (savesGeneral) {
             setAppTimeZone(appTimeZone);
             setShowAccountCreatedAt(showAccountCreatedAt);
             setShowAccountSortOrder(showAccountSortOrder);
             setShowGroupId(showGroupId);
             setShowProjectManagement(showProjectManagement);
+            setMailFetchTimeoutSeconds(mailFetchTimeoutSeconds);
+            setNormalMailLocalRetentionEnabled(normalMailLocalRetentionEnabled);
+            }
             if (autoAuthBrowserPathEl) {
                 updateAutoAuthBrowserStatus(autoAuthBrowserPathEl.value);
             }
-            setMailFetchTimeoutSeconds(mailFetchTimeoutSeconds);
-            setNormalMailLocalRetentionEnabled(normalMailLocalRetentionEnabled);
-            if (wasRetentionEnabled && !normalMailLocalRetentionEnabled
+            if (savesGeneral && wasRetentionEnabled && !normalMailLocalRetentionEnabled
                 && typeof invalidateNormalMailRetentionCaches === 'function') {
                 invalidateNormalMailRetentionCaches({ resetCurrentView: true });
             }
-            if (shouldClearNormalMailRetentionCache) {
+            if (savesGeneral && shouldClearNormalMailRetentionCache) {
                 try {
                     const clearResponse = await fetch('/api/settings/normal-mail-retention/clear', { method: 'POST' });
                     const clearData = await clearResponse.json();
@@ -2054,9 +2090,10 @@
                 } catch (error) {
                     showToast('设置已保存，但启动普通邮箱本地缓存清理失败', 'warning');
                 }
-            } else if (retentionToggleAvailable) {
+            } else if (savesGeneral && retentionToggleAvailable) {
                 await loadNormalMailRetentionStatus({ silent: true });
             }
+            if (savesGeneral) {
             try {
                 await loadGroups();
                 await refreshVisibleAccountList(false);
@@ -2065,17 +2102,26 @@
                 hideSettingsModal();
                 return;
             }
-
-            document.getElementById('settingsPassword').value = '';
-            const currentPasswordInput = document.getElementById('settingsCurrentPassword');
-            if (currentPasswordInput) currentPasswordInput.value = '';
-
-            if (password) {
-                showToast('登录密码已更新，其他已登录设备需要重新登录', 'success');
-            } else {
-                showToast('时间展示已生效，定时任务重启后生效', 'success');
             }
-            hideSettingsModal();
+
+            if (savesGeneral) {
+                document.getElementById('settingsPassword').value = '';
+                const currentPasswordInput = document.getElementById('settingsCurrentPassword');
+                if (currentPasswordInput) currentPasswordInput.value = '';
+            }
+
+            if (scope === 'all') {
+                if (password) {
+                    showToast('登录密码已更新，其他已登录设备需要重新登录', 'success');
+                } else {
+                    showToast('时间展示已生效，定时任务重启后生效', 'success');
+                }
+                hideSettingsModal();
+            } else if (savesGeneral && password) {
+                showToast('登录密码已更新（常规设置已保存），其他已登录设备需要重新登录', 'success');
+            } else {
+                showToast(scopeLabel + '已保存', 'success');
+            }
         }
 
         function setFeishuForwardingSettings(settings) {

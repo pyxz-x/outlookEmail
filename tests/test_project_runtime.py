@@ -2962,6 +2962,36 @@ class FrontendTimezoneBootstrapTests(unittest.TestCase):
         self.assertNotIn('id="settingsCloudflareSection"', settings_html)
         self.assertNotIn('id="settingsDuckMailSection"', settings_html)
 
+    def test_settings_modal_saves_each_module_independently(self):
+        settings_html = pathlib.Path(ROOT_DIR, 'templates', 'partials', 'index', 'dialogs-management.html').read_text(encoding='utf-8')
+        settings_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '07-settings.js').read_text(encoding='utf-8')
+        settings_css = pathlib.Path(ROOT_DIR, 'static', 'css', 'index', '06-modals-toast.css').read_text(encoding='utf-8')
+
+        # 每个设置模块底部各有一个保存按钮，底部不再有「保存设置」按钮一次性保存全部
+        self.assertIn("onclick=\"saveSettings('general')\"", settings_html)
+        self.assertIn("onclick=\"saveSettings('autoAuth')\"", settings_html)
+        self.assertIn("onclick=\"saveSettings('webdav')\"", settings_html)
+        self.assertNotIn('onclick="saveSettings()"', settings_html)
+
+        general_section = settings_html.split('id="settingsGeneralSection"', 1)[1].split('</section>', 1)[0]
+        auto_auth_section = settings_html.split('id="settingsAutoAuthSection"', 1)[1].split('</section>', 1)[0]
+        webdav_section = settings_html.split('id="settingsWebdavBackupSection"', 1)[1].split('</section>', 1)[0]
+        self.assertIn("onclick=\"saveSettings('general')\"", general_section)
+        self.assertIn("onclick=\"saveSettings('autoAuth')\"", auto_auth_section)
+        self.assertIn("onclick=\"saveSettings('webdav')\"", webdav_section)
+        self.assertIn('.settings-section-actions {', settings_css)
+
+        # 保存函数按作用域收集字段：常规设置不会顺带提交 WebDAV / 转发的字段
+        self.assertIn("async function saveSettings(scope = 'all') {", settings_js)
+        self.assertIn("const savesGeneral = saveScopes.includes('general');", settings_js)
+        self.assertIn("const savesAutoAuth = saveScopes.includes('autoAuth');", settings_js)
+        self.assertIn("const savesWebdav = saveScopes.includes('webdav');", settings_js)
+        self.assertIn("const savesForwarding = saveScopes.includes('forwarding');", settings_js)
+        self.assertIn("autoAuth: ['outlook_auto_auth_browser_path'],", settings_js)
+        self.assertIn("webdav: ['webdav_backup_'],", settings_js)
+        self.assertIn('body: JSON.stringify(payload)', settings_js)
+        self.assertIn("showToast(scopeLabel + '已保存', 'success');", settings_js)
+
     def test_account_list_shows_green_dot_for_refresh_success_accounts(self):
         groups_js = pathlib.Path(ROOT_DIR, 'static', 'js', 'index', '02-groups.js').read_text(encoding='utf-8')
         panel_css = pathlib.Path(ROOT_DIR, 'static', 'css', 'index', '04-account-panel.css').read_text(encoding='utf-8')

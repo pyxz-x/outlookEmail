@@ -983,6 +983,21 @@
             margin-top: 16px;
         }
 
+        /* 设置分模块保存：每个模块底部各有一个保存按钮 */
+        .settings-section-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px dashed var(--skin-border);
+        }
+
+        .settings-section-actions .form-hint {
+            margin: 0;
+        }
+
         .settings-panel-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));

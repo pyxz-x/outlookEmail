@@ -110,6 +110,10 @@
                                     <div class="form-hint">开启后，顶部导航显示「项目管理」入口，可在网页上创建项目、查看各状态计数、停用/恢复与删除项目；默认关闭。</div>
                                 </div>
                             </div>
+                            <div class="settings-section-actions">
+                                <button class="btn btn-primary" type="button" onclick="saveSettings('general')">保存常规设置</button>
+                                <span class="form-hint">只保存本模块（常规设置）的内容。</span>
+                            </div>
                         </section>
 
                 <section class="settings-section" id="settingsAutoAuthSection">
@@ -127,6 +131,10 @@
                             <div class="form-hint">指定用哪个浏览器打开授权页；留空时按 Chrome → Edge 顺序自动查找。填写的路径不存在或启动失败时会自动回退。</div>
                         </div>
                         <div class="settings-note" id="settingsAutoAuthBrowserStatus" role="status">当前未设置浏览器路径：自动授权时会自动查找本机 Chrome / Edge。</div>
+                    </div>
+                    <div class="settings-section-actions">
+                        <button class="btn btn-primary" type="button" onclick="saveSettings('autoAuth')">保存自动授权</button>
+                        <span class="form-hint">只保存浏览器驱动路径（自动授权）。</span>
                     </div>
                 </section>
 
@@ -201,14 +209,17 @@
 
                         <div id="webdavBackupStatus" class="settings-note" style="display: none; white-space: pre-line;"></div>
                     </div>
+                    <div class="settings-section-actions">
+                        <button class="btn btn-primary" type="button" onclick="saveSettings('webdav')">保存 WebDAV 备份</button>
+                        <span class="form-hint">只保存备份设置；修改备份设置需要输入登录密码。</span>
+                    </div>
                 </section>
 
                     </div>
                 </div>
             </div>
             <div class="modal-footer">
-                <button class="btn btn-secondary" onclick="hideSettingsModal()">取消</button>
-                <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
+                <button class="btn btn-secondary" onclick="hideSettingsModal()">关闭</button>
             </div>
         </div>
     </div>
